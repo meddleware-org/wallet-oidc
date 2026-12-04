@@ -8,12 +8,12 @@ and run yourself. This file says how to build it, test it and propose a change.
 ```bash
 cargo fmt --check                                                       # formatting
 cargo clippy --workspace --all-targets --locked -- -D warnings          # lints; missing docs on any item, private ones included, fail the build
-cargo test --workspace --locked                                         # the hermetic tests: no network, no database
+cargo test --workspace --locked                                         # the hermetic tests: no network; the PostgreSQL half runs when TEST_DATABASE_URL is set
 cargo llvm-cov --workspace --locked --summary-only --fail-under-lines 90   # line coverage, floor 90 % (needs cargo-llvm-cov)
 cargo deny check                                                        # advisories, licences, bans, sources (needs cargo-deny)
 ```
 
-CI runs the same commands on every push and pull request (`.github/workflows/`). A change is ready when they all pass locally.
+CI runs the same commands on every push and pull request (`.github/workflows/`), with a throwaway PostgreSQL over TLS for the database half of the tests (`bash scripts/test-postgres.sh start`, then `. "${TMPDIR:-/tmp}/wallet-oidc-test-pg/env.sh"`; `DOCKER=podman` works; `stop` removes it). A change is ready when they all pass locally.
 
 ## Proposing a change
 

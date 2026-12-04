@@ -1,8 +1,9 @@
 # The wallet-oidc workspace: an OpenID Connect provider for wallet sign-in (design: docs/DESIGN.md).
-# Phase 1 holds one crate, the `wallet-siwx` library; the provider crate is added in a later phase. Every crate shares one version, edition and lint set.
+# Two crates: the `wallet-siwx` library (phase 1) and the `wallet-oidc` provider, a library plus the `wallet-oidc` binary (phase 2).
+# Every crate shares one version, edition and lint set.
 [workspace]
 resolver = "3"
-members = ["crates/wallet-siwx"]
+members = ["crates/wallet-siwx", "crates/wallet-oidc"]
 
 # Fields every crate inherits, so one edit bumps the version of all.
 [workspace.package]
@@ -38,6 +39,28 @@ subtle = { version = "=2.6.1", default-features = false }
 # Test signers for secp256k1 and secp256r1 (ring cannot sign with secp256k1); only built with the `testing` feature.
 k256 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "std"] }
 p256 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "std"] }
+
+# The provider (phase 2). The same pins and features as chain-payments-service, so the fleet shares one set of reviewed versions.
+# PostgreSQL with rustls (ring) for TLS: runtime-checked queries and embedded migrations (JSON for the stored challenge, time for expiries).
+sqlx = { version = "=0.9.1", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls-ring-webpki", "macros", "migrate", "json", "time"] }
+# The HTTP server and routing.
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "json", "query", "tokio", "tower-log"] }
+# Concurrency limit, timeout and utilities for the routers.
+tower = { version = "=0.5.3", default-features = false, features = ["util", "limit", "timeout"] }
+tower-http = { version = "=0.7.1", default-features = false, features = ["timeout", "limit"] }
+# The async runtime; each crate enables the features it needs.
+tokio = { version = "=1.54.1", default-features = false }
+# The command line of the single binary.
+clap = { version = "=4.6.10", default-features = false, features = ["std", "derive", "env", "help", "usage", "error-context"] }
+# Error plumbing in the binary.
+anyhow = "=1.0.105"
+# Structured logs.
+tracing = "=0.1.44"
+tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["fmt", "json", "env-filter", "ansi"] }
+# URL parsing (the issuer, redirect URIs) and form encoding (the redirect we build, the token request).
+url = "=2.5.9"
+# Reading a response body in the tests.
+http-body-util = "=0.1.5"
 
 # The lint set every crate inherits: no unsafe code, and every item documented.
 [workspace.lints.rust]

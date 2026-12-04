@@ -1,8 +1,8 @@
 name: Rust CI
 
-# fmt, clippy, tests, coverage (a floor of 90 % of lines), cargo-deny and the minimum supported Rust version. Phase 1 has no database
-# and no image, so none of the chain-payments-service steps for PostgreSQL, the SBOM or the container are here; they arrive with the
-# provider crate.
+# fmt, clippy, tests (the same behavioural suite against the in-memory store and against a real PostgreSQL over verify-full TLS: the
+# database is started by scripts/test-postgres.sh, and a skipped database test fails the job), coverage (a floor of 90 % of lines),
+# cargo-deny and the minimum supported Rust version. The SBOM and the container image arrive in a later phase.
 
 # Every push to main and every pull request.
 on:
@@ -42,12 +42,18 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
+      # A throwaway database with TLS, so the tests exercise the same verify-full path as production. The script exports
+      # TEST_DATABASE_URL and REQUIRE_TEST_DATABASE=1 to the following steps, so a missing database is a failure, not a skip.
+      - name: Start PostgreSQL (TLS)
+        run: bash scripts/test-postgres.sh start
+
       # Nothing may be ignored or skipped.
       - name: Test
         run: |
           set -o pipefail
           cargo test --workspace --locked 2>&1 | tee test.log
           if grep -E '[1-9][0-9]* ignored' test.log; then echo "::error::a test was ignored"; exit 1; fi
+          if grep -E 'SKIPPED' test.log; then echo "::error::a database test was skipped"; exit 1; fi
           echo "tests run: $(grep -E '^test result' test.log | awk '{ n += $4 } END { print n }')"
 
       - name: Install cargo-llvm-cov
@@ -55,8 +61,9 @@ jobs:
         with:
           tool: cargo-llvm-cov@0.9.1
 
-      # The line coverage is printed to the job summary and must stay at or above 90 %: this is security-critical code, so a
-      # new untested path fails the build (chain-payments-service prints it without a floor).
+      # The line coverage (the PostgreSQL half included, because the database is still up) is printed to the job summary and must
+      # stay at or above 90 %: this is security-critical code, so a new untested path fails the build (chain-payments-service
+      # prints it without a floor).
       - name: Coverage
         run: |
           cargo llvm-cov --workspace --locked --summary-only --fail-under-lines 90 | tee coverage.txt
@@ -65,6 +72,11 @@ jobs:
       # Advisories, licences, bans and sources per deny.toml.
       - name: cargo deny
         uses: EmbarkStudios/cargo-deny-action@81891abc19297b21343b15ef67dc61e4aea74fda # v2.1.4
+
+      # Always stop it, even when a step failed, so the runner is left clean.
+      - name: Stop PostgreSQL
+        if: always()
+        run: bash scripts/test-postgres.sh stop
 
   # The declared minimum Rust version must still build and pass the tests, so `rust-version` is a fact, not a hope.
   msrv:
@@ -75,5 +87,11 @@ jobs:
       # The oldest compiler the manifest promises to support.
       - name: Install the declared minimum toolchain
         run: rustup toolchain install 1.94 --profile minimal --no-self-update && rustup default 1.94
+      # The PostgreSQL half of the suite runs on the minimum toolchain too.
+      - name: Start PostgreSQL (TLS)
+        run: bash scripts/test-postgres.sh start
       - name: Test on the declared minimum toolchain
         run: cargo test --locked --workspace
+      - name: Stop PostgreSQL
+        if: always()
+        run: bash scripts/test-postgres.sh stop

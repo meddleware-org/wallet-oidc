@@ -1,0 +1,59 @@
+# wallet-oidc: the OpenID Connect provider for wallet sign-in (design: docs/DESIGN.md). A library (the whole provider, so the tests can
+# drive the real router) and the `wallet-oidc` binary with the subcommands `serve` and `migrate`.
+[package]
+name = "wallet-oidc"
+description = "OpenID Connect provider for wallet sign-in: authorization code with PKCE, ES256 ID tokens, opaque wallet subjects."
+# Version, edition, minimum Rust, licence and repository come from the workspace manifest.
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# Inherited: no crate here is published to crates.io.
+publish.workspace = true
+
+# The one executable: `wallet-oidc serve` runs the provider, `wallet-oidc migrate` applies the schema.
+[[bin]]
+name = "wallet-oidc"
+path = "src/main.rs"
+
+[dependencies]
+# The challenge, the signed text and the signature check (the one implementation on the platform).
+wallet-siwx.workspace = true
+# The routers.
+axum.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "net", "time", "sync", "macros", "signal", "fs"] }
+# PostgreSQL: every statement lives in `store/postgres.rs`.
+sqlx.workspace = true
+# Bodies, stored records and the ID token.
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+# Timestamps: the clock, RFC 3339 and the expiries.
+time.workspace = true
+# Base64url for tokens, hex for ids.
+base64.workspace = true
+hex.workspace = true
+# ES256 signing and verification, SHA-256, and the operating system's random source (no extra crypto crate).
+ring.workspace = true
+# Constant-time comparison of secrets and verifiers.
+subtle.workspace = true
+# The command line, the glue and the logs of the binary.
+clap.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+# The software wallet that signs the challenge in the end-to-end tests.
+wallet-siwx = { workspace = true, features = ["testing"] }
+# Hand-built requests against the real router, and reading the responses.
+http-body-util.workspace = true
+tower = { workspace = true, features = ["util"] }
+
+# The workspace's lint set, including the documentation lints.
+[lints]
+workspace = true

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+Phase 2 of the wallet provider (`docs/DESIGN.md`): the OpenID Connect provider crate `wallet-oidc`. The version stays 0.0.1 until the maintainer cuts a release.
+
+- `crates/wallet-oidc`: a library and the `wallet-oidc` binary (`serve`, `migrate`). Endpoints: discovery, `jwks.json`, `authorize`, `challenge`, `verify`, `token`, `healthz`, `readyz`, the static
+  login page at `/ui/` (a 404 when its directory is absent) and `metrics` on a separate listener. Authorization code flow with PKCE `S256` only, exact redirect URIs, `iss` on every authorization response (RFC 9207),
+  client authentication by `client_secret_basic` or `private_key_jwt` (ES256, replay-proof `jti`), ES256 ID tokens (`amr: ["swk"]`, `wallets` claim only with its scope), opaque random `sub` per (chain, address),
+  an opaque access token that authorises nothing (brokers such as Keycloak require one). No cookie, no session, no refresh token, no userinfo.
+- Configuration from the environment only, validated at start-up with messages that never repeat a value; the client registry is a JSON file of hashes and public keys.
+- Storage behind a `Store` trait: an in-memory implementation and PostgreSQL (embedded migrations, schema `oidc`, an application role with DML rights only, `verify-full` TLS). Every spend of a challenge or a code is
+  one atomic `DELETE ... RETURNING`; caps on outstanding challenges are exact under concurrency; expired rows are purged every minute and on use.
+- Logs hold a request id, a route label, the status and a failure reason only. A test captures the logs of a full flow and asserts that no address, signature, code, token, assertion or secret appears.
+- Tests: one behavioural suite run against both stores (PKCE, redirect exactness, replay and binding, expiry, both client authentication methods, the ID token, the subject, discovery, the JWKS, headers, uniform errors,
+  concurrency), the store contract, configuration, the logs, the running server. `scripts/test-postgres.sh` starts a throwaway PostgreSQL with TLS. CI runs PostgreSQL and gates coverage at 90 % of lines.
+- Documents: README, `docs/OPERATIONS.md` (database roles, key generation and rotation, client registration, purge, metrics), `.env.example`.
+
 ## [0.0.1] - 2026-12-04
 
 First version: phase 1 of the wallet provider (`docs/DESIGN.md`), the `wallet-siwx` library and the repository scaffold. No provider, login page or image yet.

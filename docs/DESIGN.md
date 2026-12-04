@@ -1,6 +1,6 @@
 # The wallet provider: a standalone OpenID Connect provider for wallet sign-in (design, 2026-11-20)
 
-Status: **phase 1 (wallet-siwx) built** (ADR-0016 accepted; FU-0192). The provider crate, the login page and the Link in Bio switch-over are later phases. The maintainer's earlier `blockchain-oidc` prototype was read on 2026-11-20 and is **not**
+Status: **phases 1 and 2 built** (ADR-0016 accepted; FU-0192): the `wallet-siwx` library and the `wallet-oidc` provider crate (authorize, challenge, verify, token, discovery, JWKS, PostgreSQL storage; see the README and `docs/OPERATIONS.md`). The login page (`ui/`), the container image and the Link in Bio switch-over are later phases. The maintainer's earlier `blockchain-oidc` prototype was read on 2026-11-20 and is **not**
 used: this is a from-scratch design, as the maintainer allowed. Repository: `wallet-oidc` (new, 0BSD, Rust). Keycloak brokers to it through standard OpenID Connect identity-provider federation;
 no Java code is written. Any other relying party can use it too.
 
