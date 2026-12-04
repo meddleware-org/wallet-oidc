@@ -21,7 +21,7 @@ publish = false
 wallet-siwx = { path = "crates/wallet-siwx" }
 
 # The platform's shared Sui signature verifier (one implementation of Sui's signature rules for the whole platform).
-access-gate-gateway-core = "=0.0.33"
+access-gate-gateway-core = "=0.0.35"
 # Serialisation of the challenge record.
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
