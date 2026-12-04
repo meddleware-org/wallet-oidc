@@ -171,5 +171,8 @@ jobs:
 
       # Runs migrate and serve as the cluster does (read-only, no capability, user 65532) against PostgreSQL with TLS, and checks the
       # endpoints and the built login page over HTTP.
+      # DOCKER=docker: the runner has podman installed too, and the script would pick it, but the image was built (above) with docker.
       - name: Smoke test (migrate and serve against PostgreSQL)
+        env:
+          DOCKER: docker
         run: bash scripts/image-smoke.sh wallet-oidc:ci
