@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+Phase 4 of the wallet provider: the container image and its release workflow. The version stays 0.0.1 until the maintainer cuts a release.
+
+- `Dockerfile`: a multi-stage build with every base image pinned by digest. Node (npm 11.20) builds `ui/dist`; a Rust stage with cargo-chef and `musl-gcc` builds `wallet-oidc` as a static `x86_64-` or `aarch64-unknown-linux-musl`
+  binary (`--locked`, the release profile, and a check that it has no interpreter and no shared library); the runtime is `gcr.io/distroless/static-debian13:nonroot` with no shell, no libc and no OpenSSL, so the fixable openssl
+  advisories that fail the `cc-debian13` images (FU-0227) do not apply. User 65532, `UI_DIR=/ui`, ports 8080 and 9090, `serve` by default, OCI labels. Runs with a read-only root file system and no capability.
+- `about.toml`, `about.hbs`, `scripts/check-notices.sh`: third-party licence notices of the binary (cargo-about) and of the login page's production packages, shipped as `/THIRD_PARTY_LICENSES.txt`; CI fails when a crate or package is left out.
+- `scripts/image-smoke.sh`: runs the image read-only with every capability dropped against a throwaway PostgreSQL with TLS (`migrate` twice, then `serve`) and checks `/healthz`, `/readyz`, discovery, the JWKS, `/authorize` with its
+  security headers, the page's files under `/ui/assets/` and `/metrics`.
+- CI: an `image` job in `rust-ci.yml` (Trivy configuration scan, licence notices, build, Trivy vulnerability scan, smoke test) and the SBOM gate; `.github/workflows/docker-publish.yml` publishes a multi-arch image to quay.io and
+  Docker Hub on a `v*` tag after the CI workflows pass (Trivy scan, cosign keyless signature, SPDX and CycloneDX SBOMs, provenance); Dependabot watches the base images. `scripts/check-sbom.sh` and `check-index.sh` come from chain-payments-service.
+
 Phase 3 of the wallet provider: the login page, `ui/` (`docs/DESIGN.md`, "Accessibility and copy"). The version stays 0.0.1 until the maintainer cuts a release.
 
 - `ui/`: a Vite and TypeScript page, served by the provider at `/authorize` and `/ui/`. It finds Wallet Standard wallets that offer `standard:connect` and `sui:signPersonalMessage`, connects one on a first press,

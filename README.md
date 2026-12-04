@@ -4,8 +4,8 @@ An OpenID Connect provider for wallet sign-in: a person proves they hold a block
 through identity-provider federation, or any other OpenID Connect client) gets a standard ID token with an opaque, random `sub`, never the address as the subject.
 The whole design is in [`docs/DESIGN.md`](docs/DESIGN.md); running it is in [`docs/OPERATIONS.md`](docs/OPERATIONS.md).
 
-**Status: phase 3.** The repository holds the library `wallet-siwx` (phase 1), the provider `wallet-oidc` (a library and the `wallet-oidc` binary with the subcommands `serve` and
-`migrate`; phase 2) and the login page in [`ui/`](ui/README.md) (a TypeScript frontend; phase 3). The container image and the Link in Bio switch-over are later phases. The provider works without the
+**Status: phase 4.** The repository holds the library `wallet-siwx` (phase 1), the provider `wallet-oidc` (a library and the `wallet-oidc` binary with the subcommands `serve` and
+`migrate`; phase 2) and the login page in [`ui/`](ui/README.md) (a TypeScript frontend; phase 3) and builds them into one container image ([Image](#image); phase 4). The Link in Bio switch-over is a later phase. The provider works without the
 page: `/ui/` is a 404 and `/authorize` returns a small built-in page until the real one is installed (`UI_DIR`).
 
 ## The provider
@@ -96,6 +96,39 @@ wallet-oidc serve          # runs until SIGTERM or Ctrl-C
 ```
 
 A local trial with a throwaway PostgreSQL, a key and a clients file is walked through in [`docs/OPERATIONS.md`](docs/OPERATIONS.md#running-it-locally).
+
+### Image
+
+One image holds everything the provider needs: the static `wallet-oidc` binary (`/wallet-oidc`), the built login page (`/ui`, so `UI_DIR=/ui`), the licence notices (`/THIRD_PARTY_LICENSES.txt`) and the
+`LICENSE`. It runs as user `65532:65532`, listens on 8080 (public) and 9090 (metrics), and starts `serve`; `migrate` is the same image with another command. It is built from the [`Dockerfile`](Dockerfile)
+and published for `linux/amd64` and `linux/arm64` as `quay.io/meddleware-org/wallet-oidc` and `docker.io/meddleware/wallet-oidc` by [`docker-publish.yml`](.github/workflows/docker-publish.yml) on a `v*` tag
+(a cosign keyless signature, an SPDX SBOM of the image, a CycloneDX SBOM of the crates and build provenance; deploy by the signed digest).
+
+```bash
+podman build --tag wallet-oidc:dev --build-arg VERSION=0.0.1 .         # docker build works the same; a first build compiles every crate (several minutes)
+bash scripts/image-smoke.sh wallet-oidc:dev                            # runs migrate and serve as the cluster does, and checks the endpoints and the page
+# by hand: the settings are environment variables; the key, the clients file and the database CA are mounted files (see "Configuration")
+podman run --rm --read-only --cap-drop=ALL --user 65532:65532 \
+  -v "$PWD/conf:/etc/wallet-oidc:ro" --env-file .env wallet-oidc:dev migrate        # the owner role in DATABASE_URL
+podman run -d  --read-only --cap-drop=ALL --user 65532:65532 -p 8080:8080 \
+  -v "$PWD/conf:/etc/wallet-oidc:ro" --env-file .env wallet-oidc:dev                # serve (the default command)
+```
+
+**Why a static musl binary on `distroless/static`.** The provider links no OpenSSL and no libc: TLS to PostgreSQL is rustls on `ring`, ES256 is `ring`, and the binary is built for
+`x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl` (each architecture on its own native runner) with the C code of `ring` compiled by `musl-gcc`. The runtime base is
+`gcr.io/distroless/static-debian13:nonroot`, which holds only CA certificates, time-zone data, the `nonroot` user and the base files: no shell, no package manager, no libc and **no OpenSSL**. That is
+deliberate. The `cc-debian13` base the other Rust images use carries the fixable `libssl3t64` advisories of FU-0227, so those images fail their own Trivy scan until Google rebuilds the base; this image has
+no such package and passes. The build proves the binary is static (no interpreter, no shared library) and the smoke test proves it runs. musl's allocator is slower than glibc's under heavy
+threaded allocation; the provider's work (a signature check, a few queries) does not depend on it.
+
+Every base image is pinned by digest (node, rust and distroless; Dependabot moves them together), the Rust stage compiles with `--locked`, and the dependency layer is cached with cargo-chef.
+The licence notices are generated at build time by `cargo about` (it fails on a crate under a licence that [`about.toml`](about.toml) does not accept) and joined with the licences of the login page's
+production packages (`mw-third-party-licenses`: `@meddleware/design-tokens`, `@wallet-standard/app` and `@wallet-standard/base`). [`scripts/check-notices.sh`](scripts/check-notices.sh) fails CI when the file leaves out
+a crate or a package of the lock files.
+
+**Nothing is writable.** The container writes no file: the key, the clients file and the database CA are mounted read-only, logs go to standard error, and the provider keeps no state outside PostgreSQL. Run it with
+a read-only root file system and every capability dropped (`securityContext.readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]`, `runAsNonRoot`, `allowPrivilegeEscalation: false`), and no `emptyDir` is needed.
+There is no `HEALTHCHECK` and no shell to run one: probe `GET /healthz` and `GET /readyz` over HTTP (see [`docs/OPERATIONS.md`](docs/OPERATIONS.md#what-runs-where)).
 
 ### Rotate the signing key
 
@@ -198,6 +231,7 @@ cargo test --workspace --locked
 cargo llvm-cov --workspace --locked --summary-only --fail-under-lines 90
 cargo deny check
 bash scripts/test-postgres.sh stop
+podman build --tag wallet-oidc:dev . && bash scripts/image-smoke.sh wallet-oidc:dev   # the image and its smoke test (CI: the `image` job)
 ```
 
 The login page has its own commands (`cd ui && npm ci && npm run lint && npm run type-check && npm test && npm run build && npm run check:dist`, then the browser tests; see [`ui/README.md`](ui/README.md)).

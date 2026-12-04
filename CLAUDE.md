@@ -2,8 +2,8 @@
 
 An OpenID Connect provider for wallet sign-in (stage 8 of the platform's identity migration): a person signs a message with a wallet and a relying party, usually
 Keycloak through identity-provider federation, gets a standard ID token with an opaque `sub`. The design is [docs/DESIGN.md](docs/DESIGN.md) (a copy of the workspace's
-`docs/auth/WALLET_PROVIDER.md`). **Phases 1 to 3 are built: the library `wallet-siwx`, the provider crate `wallet-oidc` and the login page `ui/`** (library plus the `wallet-oidc` binary with `serve` and `migrate`; a Vite and TypeScript page).
-The container image and the Link in Bio switch-over (FU-0192 step 5) are later phases. Usage: [README.md](README.md); operating it: [docs/OPERATIONS.md](docs/OPERATIONS.md).
+`docs/auth/WALLET_PROVIDER.md`). **Phases 1 to 4 are built: the library `wallet-siwx`, the provider crate `wallet-oidc`, the login page `ui/` and the container image** (library plus the `wallet-oidc` binary with `serve` and `migrate`; a Vite and TypeScript page).
+The Link in Bio switch-over (FU-0192 step 5) is a later phase. Usage: [README.md](README.md); operating it: [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Layout
 
@@ -26,7 +26,10 @@ The container image and the Link in Bio switch-over (FU-0192 step 5) are later p
   `fixtures/csp.txt` the provider's policy), `scripts/check-dist.mjs`. See [ui/README.md](ui/README.md).
 - `crates/wallet-oidc/tests/ui_dist.rs`: serves `ui/dist` through the real router (skips without a build; `REQUIRE_UI_DIST=1` makes that a failure). `scripts/check-csp-sync.sh`: the page's test policy equals `middleware.rs`.
 - `scripts/test-postgres.sh`: a throwaway PostgreSQL 18 with TLS for the tests (CI and local). `.env.example`: every environment variable.
-- `deny.toml`, `.github/` (CI and Dependabot), `docs/DESIGN.md`, `docs/OPERATIONS.md`.
+- `Dockerfile`, `.dockerignore`: the release image (Node builds `ui/dist`; cargo-chef and `musl-gcc` build a static `x86_64`/`aarch64-unknown-linux-musl` binary; the runtime is `gcr.io/distroless/static-debian13:nonroot`,
+  user 65532, `UI_DIR=/ui`, `serve` by default). `about.toml` + `about.hbs`: the cargo-about licence notices. `scripts/image-smoke.sh`: runs the image read-only with no capability against a throwaway PostgreSQL and checks the endpoints
+  and the page. `scripts/check-notices.sh`: the notices file lists every linked crate and every production package of the page. `scripts/check-sbom.sh`, `check-index.sh` (+ `scripts/tests/`): the release's SBOM and multi-arch index gates.
+- `deny.toml`, `.github/` (CI, the release `docker-publish.yml` and Dependabot), `docs/DESIGN.md`, `docs/OPERATIONS.md`.
 
 ## Commands
 
@@ -43,9 +46,17 @@ node scripts/check-docs.mjs --check wallet-oidc     # from the workspace reposit
 ( cd ui && npm ci && npm run lint && npm run type-check && npm test && npm run build && npm run check:dist )
 ( cd ui && npx playwright install chromium firefox webkit && E2E_BROWSERS=all npm run test:e2e )   # chromium, firefox, webkit, mobile-chrome
 bash scripts/check-csp-sync.sh                      # the page's test policy equals the provider's
+# the image (podman or docker; the first build compiles every crate, several minutes):
+podman build --tag wallet-oidc:dev . && bash scripts/image-smoke.sh wallet-oidc:dev
+podman build --target notices --tag wallet-oidc:notices . && podman run --rm wallet-oidc:notices cat /out/THIRD_PARTY_LICENSES.txt > /tmp/notices.txt && bash scripts/check-notices.sh /tmp/notices.txt
 ```
 
 ## Conventions and hard rules
+
+- **Image rules (phase 4).** The binary is static musl on `distroless/static`: no OpenSSL, libc or shell, so FU-0227 (the `cc-debian13` openssl advisories) does not apply. Keep it that way: a dependency that needs a system library
+  (native TLS, `libpq`) must not be added. Every base image is pinned by digest (tag and digest move together); the build fails if the binary is dynamic. The container writes nothing (read-only root, no capability): a new feature must not need a writable path.
+  The release publishes with `docker-publish.yml` on a `v*` tag (quay.io and Docker Hub, Trivy scan before the cosign signature); the repository variables `QUAY_NAMESPACE` and `DOCKERHUB_NAMESPACE` and the secrets `QUAY_USERNAME`/`QUAY_TOKEN`,
+  `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN` (and the optional `PRIVATE_REGISTRY_*`) are the fleet's. `EXPOSE` names the metrics port 9090 (the provider's default), not an exporter port of another service.
 
 - **The server rebuilds the text.** `verify_signature` takes the stored `Challenge` and only a signature; never accept message text from a client.
 - **The message layout is versioned.** The golden test `message_is_pinned` (`tests/challenge.rs`) fixes the bytes of version 1. A layout change is a new `version` (a new

@@ -11,6 +11,8 @@ on:
   pull_request:
     branches: [main]
     paths: ["ui/**", ".github/workflows/ui-ci.yml", "crates/wallet-oidc/src/middleware.rs", "crates/wallet-oidc/src/routes/ui.rs", "scripts/check-csp-sync.sh"]
+  # docker-publish.yml reuses this workflow on the tagged commit (the path filters do not apply to a reused workflow).
+  workflow_call:
 
 # DO_NOT_TRACK asks the tools run here not to send usage data.
 env:

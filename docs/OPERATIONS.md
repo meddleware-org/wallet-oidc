@@ -1,7 +1,7 @@
 # Operating wallet-oidc
 
 How to set up, run, rotate and observe the wallet provider. The design is in [`DESIGN.md`](DESIGN.md); every setting is listed in the [README](../README.md#configuration) and
-[`.env.example`](../.env.example). Every command below has been run against this repository's build (OpenSSL 3, coreutils 9, PostgreSQL 18).
+[`.env.example`](../.env.example). Every command below has been run against this repository's build (OpenSSL 3, coreutils 9, PostgreSQL 18, podman 5).
 
 ## What runs where
 
@@ -18,6 +18,37 @@ Secret), a clients file (a mounted ConfigMap or Secret) and, optionally, the sta
 - **Probes:** liveness `GET /healthz` (the process is up; it does not touch the database, so a database outage does not restart pods), readiness `GET /readyz` (the database answers;
   503 otherwise).
 - **Shutdown:** SIGTERM stops accepting, finishes the requests in flight and exits 0. Give the pod a grace period of at least 15 seconds (the request timeout).
+
+## The image
+
+The release image is described in the README ([Image](../README.md#image)): a static musl binary and the built login page on `gcr.io/distroless/static-debian13:nonroot`, user `65532:65532`, `UI_DIR=/ui`, ports 8080
+(public) and 9090 (metrics), default command `serve`. It has no shell, so there is nothing to `exec` into: read the JSON logs (`kubectl logs`) and the metrics instead, and debug with an ephemeral container
+(`kubectl debug`) if you must. Deploy by the signed digest, not by a tag, and verify the signature first:
+
+```bash
+cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github.com/meddleware-org/wallet-oidc/\.github/workflows/docker-publish\.yml@refs/tags/v' \
+  quay.io/meddleware-org/wallet-oidc@sha256:<digest>
+```
+
+**Running it read-only.** The container writes no file anywhere, so the Deployment and the migration Job use a read-only root file system, drop every capability and mount no writable volume (no `emptyDir`,
+not even for `/tmp`): the key, the clients file and the database CA are read-only mounts (a Secret and a ConfigMap), the login page is inside the image, and logs go to standard error.
+
+```yaml
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities: { drop: [ALL] }
+  seccompProfile: { type: RuntimeDefault }
+```
+
+The mounted files must be readable by user 65532 (mode 0444 or `defaultMode: 0440` with `fsGroup: 65532`). `migrate` is the same image with the container arguments `["migrate"]` and the owner role's `DATABASE_URL`.
+`bash scripts/image-smoke.sh <image>` does all of this against a throwaway database, and CI runs it on every change.
+
+**Updating the login page** means a new image: the page is built into it (`UI_DIR=/ui`). To serve a page from a volume instead, mount it read-only and set `UI_DIR` to the mount.
 
 ## The database
 

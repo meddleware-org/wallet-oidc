@@ -1,0 +1,23 @@
+# Files kept out of the image build context: the build needs the workspace sources, the migrations, the lockfile, the licence notices
+# configuration and the login page's sources, and nothing else. Read by the container build only.
+
+# Local build output (it can be gigabytes and is rebuilt in the image).
+target
+# Installed packages and the page's build and test output; the image installs and builds its own.
+**/node_modules
+ui/dist
+ui/test-results
+ui/playwright-report
+# Repository history and CI configuration.
+.git
+.github
+# Documentation (the image carries only the licence notices it generates and the licence).
+*.md
+docs
+# Environment files can hold secrets; a context must never carry them.
+.env*
+# Coverage and SBOM output written by the CI tools.
+coverage.txt
+lcov.info
+*.cdx.json
+*.log

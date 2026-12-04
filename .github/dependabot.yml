@@ -16,6 +16,16 @@ updates:
       # One pull request for all minor and patch updates.
       cargo-minor-patch:
         update-types: [minor, patch]
+  # The Dockerfile base images and their digest pins (node, rust, distroless/static).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # One pull request moves every image digest together.
+      docker:
+        patterns: ['*']
   # Actions are pinned by full commit SHA (D12); one pull request moves every pin together.
   - package-ecosystem: github-actions
     directory: /

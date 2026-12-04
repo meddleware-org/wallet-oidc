@@ -1,0 +1,24 @@
+# cargo-about configuration: the third-party licence notices the image ships (/THIRD_PARTY_LICENSES.txt), generated from Cargo.lock by
+# the Dockerfile's `notices` stage and checked by scripts/check-notices.sh. Adapted from chain-payments-service.
+
+# Licences accepted for crates linked into the `wallet-oidc` binary. A dependency under any other licence fails the image build and CI
+# (`cargo about generate --fail`): review it, then add it here deliberately (and to deny.toml).
+accepted = [
+    "0BSD",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+# The platforms the shipped images are built for: only crates linked on these are listed. The image is a static musl binary.
+targets = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
+# Build and test tooling is not redistributed in the image, so it is not listed.
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+# `ring` needs a known workaround to be detected as its real licence.
+workarounds = ["ring"]

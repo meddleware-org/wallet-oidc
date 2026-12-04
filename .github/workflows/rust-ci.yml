@@ -2,15 +2,17 @@ name: Rust CI
 
 # fmt, clippy, tests (the same behavioural suite against the in-memory store and against a real PostgreSQL over verify-full TLS: the
 # database is started by scripts/test-postgres.sh, and a skipped database test fails the job), coverage (a floor of 90 % of lines),
-# cargo-deny and the minimum supported Rust version. The login page (ui/) is built before the tests, so the provider is tested serving the
-# real page (crates/wallet-oidc/tests/ui_dist.rs); the page's own checks and browser tests are in ui-ci.yml. The SBOM and the container
-# image arrive in a later phase.
+# cargo-deny, the SBOM gate and the minimum supported Rust version, then the release image (configuration scan, licence notices, build,
+# vulnerability scan, smoke test). The login page (ui/) is built before the tests, so the provider is tested serving the real page
+# (crates/wallet-oidc/tests/ui_dist.rs); the page's own checks and browser tests are in ui-ci.yml.
 
-# Every push to main and every pull request.
+# Every push to main and every pull request; the release workflow calls this one on the tagged commit.
 on:
   push:
     branches: ["main"]
   pull_request:
+  # docker-publish.yml reuses this workflow on the tagged commit, so no check can be skipped by tagging.
+  workflow_call:
 
 # Least privilege: CI only reads the repository.
 permissions:
@@ -21,9 +23,9 @@ env:
   DO_NOT_TRACK: "1"
 
 jobs:
-  # The main gate: format, lints, tests, coverage and dependency policy.
+  # The main gate: format, lints, tests, coverage, dependency policy and the SBOM check.
   check:
-    name: fmt, clippy, test, coverage, cargo-deny
+    name: fmt, clippy, test, coverage, cargo-deny, SBOM gate
     runs-on: ubuntu-latest
     env:
       # The tests that serve ui/dist fail, instead of skipping, when the page was not built.
@@ -74,10 +76,10 @@ jobs:
           if grep -E 'SKIPPED' test.log; then echo "::error::a database test was skipped"; exit 1; fi
           echo "tests run: $(grep -E '^test result' test.log | awk '{ n += $4 } END { print n }')"
 
-      - name: Install cargo-llvm-cov
+      - name: Install cargo-llvm-cov and cargo-cyclonedx
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
-          tool: cargo-llvm-cov@0.9.1
+          tool: cargo-llvm-cov@0.9.1,cargo-cyclonedx@0.5.9
 
       # The line coverage (the PostgreSQL half included, because the database is still up) is printed to the job summary and must
       # stay at or above 90 %: this is security-critical code, so a new untested path fails the build (chain-payments-service
@@ -90,6 +92,18 @@ jobs:
       # Advisories, licences, bans and sources per deny.toml.
       - name: cargo deny
         uses: EmbarkStudios/cargo-deny-action@81891abc19297b21343b15ef67dc61e4aea74fda # v2.1.4
+
+      # The release attests a CycloneDX SBOM of the binary's crates; this is the gate it must pass there too.
+      - name: SBOM gate
+        run: |
+          bash scripts/tests/check-sbom-test.sh
+          cargo cyclonedx --manifest-path crates/wallet-oidc/Cargo.toml --format json --spec-version 1.5 \
+            --no-build-deps --target x86_64-unknown-linux-musl -q
+          bash scripts/check-sbom.sh crates/wallet-oidc/wallet-oidc.cdx.json wallet-oidc
+
+      # The gate the release uses to merge the two architecture images is tested here.
+      - name: Index gate tests
+        run: bash scripts/tests/check-index-test.sh
 
       # Always stop it, even when a step failed, so the runner is left clean.
       - name: Stop PostgreSQL
@@ -113,3 +127,49 @@ jobs:
       - name: Stop PostgreSQL
         if: always()
         run: bash scripts/test-postgres.sh stop
+
+  # The release image: scanned configuration, licence notices, the build, a vulnerability scan and a smoke test.
+  image:
+    name: Image (configuration scan, licence notices, build, scan, smoke test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The Dockerfile, the workflows and the scripts are checked for misconfiguration and committed secrets.
+      - name: Trivy configuration scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          scanners: misconfig,secret
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          version: v0.74.0
+
+      # Fails when a linked crate's licence is not accepted by about.toml, and when the notices file leaves out a crate or a
+      # login page package of the lock files (scripts/check-notices.sh).
+      - name: Third-party licence notices
+        run: |
+          docker build --target notices --tag wallet-oidc:notices .
+          docker run --rm wallet-oidc:notices cat /out/THIRD_PARTY_LICENSES.txt > THIRD_PARTY_LICENSES.txt
+          test -s THIRD_PARTY_LICENSES.txt
+          bash scripts/check-notices.sh THIRD_PARTY_LICENSES.txt
+
+      # The Dockerfile as the release builds it, tagged locally only.
+      - name: Build (not pushed)
+        run: docker build --tag wallet-oidc:ci .
+
+      # The runtime image has no OpenSSL, so the fixable advisories of the cc-debian13 images (FU-0227) do not apply to it.
+      - name: Scan the image (fail on fixable CRITICAL/HIGH)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: wallet-oidc:ci
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          ignore-unfixed: true
+          version: v0.74.0
+
+      # Runs migrate and serve as the cluster does (read-only, no capability, user 65532) against PostgreSQL with TLS, and checks the
+      # endpoints and the built login page over HTTP.
+      - name: Smoke test (migrate and serve against PostgreSQL)
+        run: bash scripts/image-smoke.sh wallet-oidc:ci
