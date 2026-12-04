@@ -1,0 +1,71 @@
+# The wallet-oidc workspace: an OpenID Connect provider for wallet sign-in (design: docs/DESIGN.md).
+# Phase 1 holds one crate, the `wallet-siwx` library; the provider crate is added in a later phase. Every crate shares one version, edition and lint set.
+[workspace]
+resolver = "3"
+members = ["crates/wallet-siwx"]
+
+# Fields every crate inherits, so one edit bumps the version of all.
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.94"
+license = "0BSD"
+repository = "https://github.com/meddleware-org/wallet-oidc"
+# Never published to crates.io: the provider ships as a container image and the library is consumed by tag.
+publish = false
+
+# Exact pins, as in the rest of the fleet: a version changes only through a reviewed Cargo.lock update.
+[workspace.dependencies]
+# The workspace crates, by path.
+wallet-siwx = { path = "crates/wallet-siwx" }
+
+# The platform's shared Sui signature verifier (one implementation of Sui's signature rules for the whole platform).
+access-gate-gateway-core = "=0.0.33"
+# Serialisation of the challenge record.
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+# Error types for libraries.
+thiserror = "=2.0.21"
+# Timestamps: RFC 3339 in UTC, formatted and parsed with the `time` crate (as the rest of the fleet).
+time = { version = "=0.3.55", default-features = false, features = ["std", "formatting", "parsing", "macros"] }
+# Base64 for Sui signatures; hex for the nonce.
+base64 = "=0.23.1"
+hex = "=0.4.3"
+# The operating system's random source (the nonce).
+ring = "=0.17.14"
+# Constant-time comparison of the nonce (ring's own helper is deprecated).
+subtle = { version = "=2.6.1", default-features = false }
+# Test signers for secp256k1 and secp256r1 (ring cannot sign with secp256k1); only built with the `testing` feature.
+k256 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "std"] }
+p256 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "std"] }
+
+# The lint set every crate inherits: no unsafe code, and every item documented.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+# Every item has a doc comment, private ones and fields included (the workspace documentation standard, D144).
+missing_docs = "deny"
+
+[workspace.lints.clippy]
+# The documentation standard's other half: private items need docs too.
+missing_docs_in_private_items = "deny"
+# Leftover debugging and unfinished code fail the build instead of reaching a release.
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+# Authentication code must not panic: errors are values, and a refusal is always the result of a failure (fail closed).
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+
+# The shipped binaries are built with these settings.
+[profile.release]
+# Arithmetic overflow aborts instead of wrapping silently, even in release builds.
+overflow-checks = true
+# A panic stops the process (Kubernetes restarts the container with clean state).
+panic = "abort"
+# Link-time optimisation and one codegen unit shrink and speed the binary.
+lto = true
+codegen-units = 1
+# Strip symbols: the image carries no debug information.
+strip = true

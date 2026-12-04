@@ -1,0 +1,79 @@
+name: Rust CI
+
+# fmt, clippy, tests, coverage (a floor of 90 % of lines), cargo-deny and the minimum supported Rust version. Phase 1 has no database
+# and no image, so none of the chain-payments-service steps for PostgreSQL, the SBOM or the container are here; they arrive with the
+# provider crate.
+
+# Every push to main and every pull request.
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+# Least privilege: CI only reads the repository.
+permissions:
+  contents: read
+
+env:
+  # No tool in the pipeline may send telemetry.
+  DO_NOT_TRACK: "1"
+
+jobs:
+  # The main gate: format, lints, tests, coverage and dependency policy.
+  check:
+    name: fmt, clippy, test, coverage, cargo-deny
+    runs-on: ubuntu-latest
+    steps:
+      # The commit under test.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the stable toolchain
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy,llvm-tools --no-self-update && rustup default stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # Formatting is not negotiable in review: the check fails on any difference.
+      - name: Format check
+        run: cargo fmt --check
+
+      # Warnings are errors, and the workspace lints (missing docs, no unsafe code, no unwrap, expect, panic or indexing) are part of the gate.
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      # Nothing may be ignored or skipped.
+      - name: Test
+        run: |
+          set -o pipefail
+          cargo test --workspace --locked 2>&1 | tee test.log
+          if grep -E '[1-9][0-9]* ignored' test.log; then echo "::error::a test was ignored"; exit 1; fi
+          echo "tests run: $(grep -E '^test result' test.log | awk '{ n += $4 } END { print n }')"
+
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-llvm-cov@0.9.1
+
+      # The line coverage is printed to the job summary and must stay at or above 90 %: this is security-critical code, so a
+      # new untested path fails the build (chain-payments-service prints it without a floor).
+      - name: Coverage
+        run: |
+          cargo llvm-cov --workspace --locked --summary-only --fail-under-lines 90 | tee coverage.txt
+          { echo '### Line coverage'; echo '```'; tail -n 3 coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      # Advisories, licences, bans and sources per deny.toml.
+      - name: cargo deny
+        uses: EmbarkStudios/cargo-deny-action@81891abc19297b21343b15ef67dc61e4aea74fda # v2.1.4
+
+  # The declared minimum Rust version must still build and pass the tests, so `rust-version` is a fact, not a hope.
+  msrv:
+    name: MSRV (rust-version in Cargo.toml)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The oldest compiler the manifest promises to support.
+      - name: Install the declared minimum toolchain
+        run: rustup toolchain install 1.94 --profile minimal --no-self-update && rustup default 1.94
+      - name: Test on the declared minimum toolchain
+        run: cargo test --locked --workspace

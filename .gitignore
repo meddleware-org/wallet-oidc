@@ -1,0 +1,29 @@
+# What git leaves out of wallet-oidc: build output, coverage files, local environment files and editor noise. Read by git only.
+
+# Rust build output (the compiled crates and the test binaries).
+target/
+
+# SBOMs generated in CI (cargo cyclonedx writes them next to each Cargo.toml).
+*.cdx.json
+
+# Coverage output written by cargo llvm-cov.
+coverage.txt
+lcov.info
+
+# Local environment files (secrets never belong in git); the example file documents the variables and is kept.
+.env
+.env.*
+!.env.example
+
+# Logs.
+*.log
+
+# Operating system files.
+.DS_Store
+Thumbs.db
+
+# Editor settings and swap files.
+.vscode/
+.idea/
+*.swp
+*.swo

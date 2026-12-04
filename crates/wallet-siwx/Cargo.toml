@@ -1,0 +1,42 @@
+# wallet-siwx: the one implementation of wallet-signature verification on the platform (Sign In With X, CAIP-122 profile).
+# The challenge, the exact text a wallet signs and the chain adapters. No HTTP, no database, no async, no clock of its own.
+[package]
+name = "wallet-siwx"
+description = "Wallet sign-in challenges and signature verification (CAIP-2, CAIP-10, CAIP-122 profile); Sui first, other chains as adapters."
+# Version, edition, minimum Rust, licence and repository come from the workspace manifest.
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# Inherited: no crate here is published to crates.io.
+publish.workspace = true
+
+[dependencies]
+# Sui's personal-message signature rules (ed25519, secp256k1, secp256r1; multisig and zkLogin fail closed there).
+access-gate-gateway-core.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+time.workspace = true
+base64.workspace = true
+hex.workspace = true
+# The operating system's random source for nonces.
+ring.workspace = true
+# Constant-time comparison of a presented nonce with the stored one.
+subtle.workspace = true
+# Signers for the `testing` module only.
+k256 = { workspace = true, optional = true }
+p256 = { workspace = true, optional = true }
+
+[features]
+# Exposes the throw-away test wallet (`wallet_siwx::testing`) to other crates' tests; never enabled in a release build.
+testing = ["dep:k256", "dep:p256"]
+
+[dev-dependencies]
+serde_json.workspace = true
+# The crate's own tests use the test wallet, so they enable the feature on the crate itself (cargo unifies it for test builds).
+wallet-siwx = { workspace = true, features = ["testing"] }
+
+# The workspace's lint set, including the documentation lints.
+[lints]
+workspace = true
