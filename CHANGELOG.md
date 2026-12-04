@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+Phase 3 of the wallet provider: the login page, `ui/` (`docs/DESIGN.md`, "Accessibility and copy"). The version stays 0.0.1 until the maintainer cuts a release.
+
+- `ui/`: a Vite and TypeScript page, served by the provider at `/authorize` and `/ui/`. It finds Wallet Standard wallets that offer `standard:connect` and `sui:signPersonalMessage`, connects one on a first press,
+  shows the exact message in a "What am I signing?" details element, and asks the wallet to sign on a second press; it posts `/challenge` and `/verify` and follows the provider's `redirect` only when it is on the
+  `redirect_uri`'s origin. Every failure is said in plain words (declined, timed out, refused, unsupported wallet kind, network). No cookie, no browser storage, no third-party request, one script and one stylesheet.
+- Tests: Vitest unit tests (parameters, redirect safety, the state machine, the session with every failure, the byte encoding, the copy, the view, wallets, API calls) and Playwright on Chromium, Firefox, WebKit and
+  a Pixel 7 viewport against the built page, served with the provider's exact headers and a stub of the two endpoints: the happy path with the posted bodies, every failure, a hostile redirect refused, axe (WCAG 2.2 AA and
+  AAA contrast, light and dark), the shared "stores nothing" check, no policy violation, keyboard-only use, 320 px and 200 % reflow.
+- `crates/wallet-oidc/tests/ui_dist.rs`: the real router serving `ui/dist`; `scripts/check-csp-sync.sh`: the page's test policy equals the provider's.
+- CI: `.github/workflows/ui-ci.yml` (lint, type-check, unit tests, build, `check:dist`, four browsers in Playwright's image), the Rust workflow builds the page first and requires it; Dependabot watches `/ui`.
+
 Phase 2 of the wallet provider (`docs/DESIGN.md`): the OpenID Connect provider crate `wallet-oidc`. The version stays 0.0.1 until the maintainer cuts a release.
 
 - `crates/wallet-oidc`: a library and the `wallet-oidc` binary (`serve`, `migrate`). Endpoints: discovery, `jwks.json`, `authorize`, `challenge`, `verify`, `token`, `healthz`, `readyz`, the static

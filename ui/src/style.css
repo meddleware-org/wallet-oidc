@@ -1,0 +1,224 @@
+/*
+ * The login page's styles, on top of the design tokens (tokens.css, imported by main.ts).
+ *
+ * Colours, spacing, type sizes and radii come from the tokens only; no literal colour appears here (stylelint enforces it). The page
+ * follows the visitor's light or dark setting through prefers-color-scheme, with no script and no stored choice. Nothing here
+ * animates, so there is no motion to reduce: prefers-reduced-motion is respected by having none. The type is the system stack from
+ * the tokens (no web font is requested). The layout reflows to 320 CSS pixels and keeps working at 200% text size.
+ */
+
+/* Dark mode: the tokens switch on a data-theme attribute, which this page never sets (no script runs before the first paint), so
+   the dark roles are restated here from the tokens' own dark palette. Only the roles the page uses are listed. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: var(--mw-neutral-900);
+    --surface: var(--mw-panel-dark-surface);
+    --lift: var(--mw-panel-dark-border);
+    --border: var(--mw-panel-dark-border);
+    --control-border: var(--mw-neutral-400);
+    --text: var(--mw-panel-dark-text);
+    --muted: var(--mw-panel-dark-muted);
+    --primary: var(--mw-moss-300);
+    --primary-contrast: var(--mw-neutral-950);
+    --danger: var(--mw-danger-300);
+    --info: var(--mw-blue-300);
+    --focus-ring: var(--mw-slate-300);
+
+    color-scheme: dark;
+  }
+}
+
+/* The page: the tokens' background and text, the system font, and room to breathe. `min-block-size` keeps a short page from showing a
+   band of another colour below it. */
+body {
+  margin: 0;
+  min-block-size: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mw-font-sans);
+  font-size: var(--font-size-base);
+  line-height: var(--leading-normal);
+}
+
+/* The one column. A readable measure, centred, with the gutter the spacing scale gives; at 320 px the column is the screen less two
+   gutters. */
+main {
+  box-sizing: border-box;
+  max-inline-size: 36rem;
+  margin-inline: auto;
+  padding: var(--space-md) var(--space-sm);
+}
+
+/* Headings: the type scale's steps, tight lines, and the weight token. The h1 is the page's name; each step's h2 is the section's. */
+h1,
+h2 {
+  margin-block: 0 var(--space-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  font-size: var(--font-size-lg);
+}
+
+h2 {
+  font-size: var(--font-size-md);
+}
+
+/* Paragraphs share one rhythm. */
+p {
+  margin-block: 0 var(--space-xs);
+}
+
+/* The stage holds whichever step is showing. The reserved height keeps the status below it from jumping when the first step is drawn. */
+.stage {
+  min-block-size: 8rem;
+}
+
+/* The list of wallets: no bullets (each item is a button), one column, a gap between buttons. role="list" is set in the markup so the
+   list is still announced as a list where list-style is removed. */
+.wallets {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A button. Native element; the tall minimum is a comfortable touch target (well over the 24 px of WCAG 2.5.8). The primary colour is
+   the tokens' accent for actions, with its paired text colour for contrast. */
+.button {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  padding: var(--space-2xs) var(--space-sm);
+  border: 2px solid var(--primary);
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--primary-contrast);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* Wallet buttons fill the column so each is easy to hit; the wallet's name can be long, so the text wraps (above). */
+.wallets .button {
+  inline-size: 100%;
+}
+
+/* The quieter button (choose another wallet): an outline, so the main action is the one that stands out. */
+.button-quiet {
+  border-color: var(--control-border);
+  background: transparent;
+  color: var(--text);
+}
+
+/* Hover: a darker boundary, no movement. */
+.button:hover:not(:disabled) {
+  border-color: var(--text);
+}
+
+/* A disabled button says the page is waiting: flat, muted and not clickable. */
+.button:disabled {
+  border-color: var(--border);
+  background: var(--lift);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* The wallet's icon: a fixed square so the text does not shift when the image loads. */
+.wallet-icon {
+  flex: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+
+/* Focus: a thick ring in the tokens' focus colour, outside the control, on every focusable element (buttons, the select, the details
+   summary and the heading that receives focus when a step changes). It is never removed. */
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* A row of actions: the buttons sit side by side and wrap under each other when the column is narrow. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+/* The account choice: the label text above its select, one control wide. The single column may shrink below the select's own width
+   (minmax(0, 1fr)), so at 200% text on a phone the select narrows instead of pushing the page sideways. */
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3xs);
+  margin-block-end: var(--space-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The select: the page's font, a visible boundary (3:1 against the canvas, from the tokens) and the same height as a button. */
+select {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  padding: var(--space-2xs);
+  border: 2px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: var(--font-weight-regular);
+}
+
+/* The details element that holds the message: a quiet frame, the summary is the control. */
+details {
+  margin-block-end: var(--space-xs);
+  padding: var(--space-2xs) var(--space-xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* The summary is a control, so it shows a pointer and a comfortable height. */
+summary {
+  min-block-size: 1.75rem;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+/* The message the wallet will sign, exactly as the provider wrote it. It keeps its line breaks (they are part of the signed text) and
+   wraps long lines, so it never makes the page scroll sideways; the monospace font makes an address or a number easy to compare. */
+.message {
+  margin: 0;
+  font-family: var(--mw-font-mono);
+  font-size: var(--font-size-base);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The status region: progress and problems. It is always in the page (a live region must exist before its text changes) and takes
+   no room while empty. The thick start border is a second cue besides colour, and the words say what happened. */
+.status {
+  margin-block-start: var(--space-sm);
+}
+
+/* With words in it: a panel on the surface colour with a bar at the start. */
+.status:not(:empty) {
+  padding: var(--space-xs);
+  border-inline-start: 0.5rem solid var(--info);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+/* A problem: the same panel with the danger colour on the bar. */
+.status[data-tone='problem']:not(:empty) {
+  border-inline-start-color: var(--danger);
+}

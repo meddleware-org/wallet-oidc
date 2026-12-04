@@ -152,6 +152,23 @@ request still in the URL; the page posts it to `/challenge` and `/verify`. Only 
 digits, `-`, `_` and `.` (never a leading dot). The content security policy allows only the provider's own scripts, styles, images and connections, so the page may load nothing from elsewhere. If the
 directory is absent, `/ui/` answers 404 and `/authorize` returns a small built-in page that says the sign-in page is not installed.
 
+### Building and installing the page
+
+The page is the TypeScript project in [`ui/`](../ui/README.md). Build it with Node 22.18 or later (Node 26 in CI) and point `UI_DIR` at the result:
+
+```bash
+cd ui
+npm ci                  # installs from the lock file (written by npm 11.20); the only network use is the npm registry
+npm run build           # writes ui/dist: index.html and assets/index-<hash>.js and assets/style-<hash>.css
+npm run check:dist      # one script, one stylesheet, nothing inline, no external host, only files the provider serves
+UI_DIR=$PWD/dist wallet-oidc serve
+```
+
+The build uses `base: '/ui/'`, so the page asks for `/ui/assets/…`, which the provider serves from `UI_DIR/assets/…` with `Cache-Control: no-cache` (a new build is picked up at once; the names are hashed).
+Copy the whole `dist/` folder into the image or volume `UI_DIR` names; the provider reads it on every request, so no restart is needed. Every file in it must have a name and an extension from the lists
+above (`check:dist` checks this, and `cargo test` serves the build through the real router). The page needs no setting of its own: it reads the request from its address and calls `/challenge` and `/verify` on
+the origin it was loaded from, so the provider and the page must be served from one origin (the issuer's).
+
 ## What is stored, and what is purged
 
 | Table | Holds | Lifetime | Removed by |

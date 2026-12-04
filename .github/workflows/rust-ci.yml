@@ -2,7 +2,9 @@ name: Rust CI
 
 # fmt, clippy, tests (the same behavioural suite against the in-memory store and against a real PostgreSQL over verify-full TLS: the
 # database is started by scripts/test-postgres.sh, and a skipped database test fails the job), coverage (a floor of 90 % of lines),
-# cargo-deny and the minimum supported Rust version. The SBOM and the container image arrive in a later phase.
+# cargo-deny and the minimum supported Rust version. The login page (ui/) is built before the tests, so the provider is tested serving the
+# real page (crates/wallet-oidc/tests/ui_dist.rs); the page's own checks and browser tests are in ui-ci.yml. The SBOM and the container
+# image arrive in a later phase.
 
 # Every push to main and every pull request.
 on:
@@ -23,6 +25,9 @@ jobs:
   check:
     name: fmt, clippy, test, coverage, cargo-deny
     runs-on: ubuntu-latest
+    env:
+      # The tests that serve ui/dist fail, instead of skipping, when the page was not built.
+      REQUIRE_UI_DIST: "1"
     steps:
       # The commit under test.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,6 +46,19 @@ jobs:
       # Warnings are errors, and the workspace lints (missing docs, no unsafe code, no unwrap, expect, panic or indexing) are part of the gate.
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      # The login page, built exactly as ui-ci.yml builds it, so the tests can serve it through the real router.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Build the login page
+        run: |
+          npm install --global npm@11.20.0
+          cd ui
+          npm ci
+          npm run build
 
       # A throwaway database with TLS, so the tests exercise the same verify-full path as production. The script exports
       # TEST_DATABASE_URL and REQUIRE_TEST_DATABASE=1 to the following steps, so a missing database is a failure, not a skip.

@@ -1,0 +1,17 @@
+// TypeScript configuration of the login page: the fleet's shared strict settings (bundler resolution, DOM types) with this page's
+// folders. `npm run type-check` reads it; Vite does not type-check, so `npm run build` runs it first.
+{
+  // The shared base, from @meddleware/frontend-config (its name says Vue; nothing in it is Vue-specific).
+  "extends": "@meddleware/frontend-config/tsconfig/vue-app.json",
+  "compilerOptions": {
+    // Imports name their `.ts` files, so Node (type stripping), Vitest, Playwright and Vite all resolve them the same way.
+    "allowImportingTsExtensions": true,
+    // An array index may be missing, so reading one gives `T | undefined` and the code must say what then.
+    "noUncheckedIndexedAccess": true,
+    // Nothing unused is left behind.
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  },
+  // The page, its tests, the end-to-end tests and the tool configuration that is TypeScript.
+  "include": ["src/**/*.ts", "tests/**/*.ts", "e2e/**/*.ts", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
+}

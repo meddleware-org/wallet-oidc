@@ -4,9 +4,9 @@ An OpenID Connect provider for wallet sign-in: a person proves they hold a block
 through identity-provider federation, or any other OpenID Connect client) gets a standard ID token with an opaque, random `sub`, never the address as the subject.
 The whole design is in [`docs/DESIGN.md`](docs/DESIGN.md); running it is in [`docs/OPERATIONS.md`](docs/OPERATIONS.md).
 
-**Status: phase 2.** The repository holds the library `wallet-siwx` (phase 1) and the provider `wallet-oidc` (a library and the `wallet-oidc` binary with the subcommands `serve` and
-`migrate`). The login page (`ui/`, a TypeScript frontend), the container image and the Link in Bio switch-over are later phases. The provider works without the page: `/ui/` is a 404
-and `/authorize` returns a small built-in page until the real one is installed.
+**Status: phase 3.** The repository holds the library `wallet-siwx` (phase 1), the provider `wallet-oidc` (a library and the `wallet-oidc` binary with the subcommands `serve` and
+`migrate`; phase 2) and the login page in [`ui/`](ui/README.md) (a TypeScript frontend; phase 3). The container image and the Link in Bio switch-over are later phases. The provider works without the
+page: `/ui/` is a 404 and `/authorize` returns a small built-in page until the real one is installed (`UI_DIR`).
 
 ## The provider
 
@@ -47,6 +47,19 @@ key: the provider cannot attest hardware) and `acr: "urn:meddleware:wallet"`. Th
 
 The **access token** is a random 256-bit value that authorises **nothing**: the provider has no userinfo endpoint and stores nothing about it. It is returned only because OpenID Connect brokers such as Keycloak refuse a token response
 without an `access_token`. Treat it as a placeholder; take the user from the ID token.
+
+### Login page
+
+The page a person signs in on is built from [`ui/`](ui/README.md) and served by the provider: `GET /authorize` returns its `index.html` and its script and stylesheet come from `/ui/`. It is one small
+TypeScript page (Vite, no framework) that finds the wallets in the browser through the Wallet Standard, connects one, **shows the exact message in a "What am I signing?" details element**, and asks the wallet
+to sign only after a second, deliberate press. It posts the request again to `/challenge`, then `{challenge_id, signature}` to `/verify`, and goes to the returned `redirect` only if that is an absolute address on
+the same origin as the request's `redirect_uri`. It sets no cookie, uses no browser storage and asks no host but the provider for anything; its words are all in `ui/src/copy.ts` and every failure is said in
+plain sentences. Build and serve it:
+
+```bash
+cd ui && npm ci && npm run build        # writes ui/dist
+UI_DIR=ui/dist wallet-oidc serve        # /authorize now returns the real page
+```
 
 ### Configuration
 
@@ -110,7 +123,9 @@ clock, so the tests move it instead of sleeping. Rate limits are the ingress's j
 `cargo test --workspace --locked` runs everything. The behavioural suite (`crates/wallet-oidc/tests/provider.rs`: PKCE, redirect exactness, error pages against redirects, code replay and binding, expiry, both client
 authentication methods, the ID token and its claims, the subject, discovery, the JWKS, headers, uniform errors) runs against the **in-memory store always and against PostgreSQL when `TEST_DATABASE_URL` is set**;
 `REQUIRE_TEST_DATABASE=1` turns a missing database into a failure (as in CI). `bash scripts/test-postgres.sh start` starts a throwaway PostgreSQL 18 with TLS (the tests use `sslmode=verify-full`, as production does).
-`tests/logging.rs` captures the logs of a full flow and asserts that no secret appears.
+`tests/logging.rs` captures the logs of a full flow and asserts that no secret appears. `tests/ui_dist.rs` serves the built login page (`ui/dist`) through the real router and checks
+`/authorize`, every built file and the policy the page's browser tests apply; it skips when the page is not built, and `REQUIRE_UI_DIST=1` (set in CI) turns that into a failure. The page's own tests
+(unit tests and Playwright on four browsers) are in [`ui/README.md`](ui/README.md).
 
 ## wallet-siwx
 
@@ -185,7 +200,8 @@ cargo deny check
 bash scripts/test-postgres.sh stop
 ```
 
-Without `TEST_DATABASE_URL` the PostgreSQL tests report `SKIPPED` and pass; CI sets it and fails on any skip. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to propose a change.
+The login page has its own commands (`cd ui && npm ci && npm run lint && npm run type-check && npm test && npm run build && npm run check:dist`, then the browser tests; see [`ui/README.md`](ui/README.md)).
+Without `TEST_DATABASE_URL` the PostgreSQL tests report `SKIPPED` and pass; CI sets it and fails on any skip. Without `ui/dist` the `ui_dist` tests skip; CI builds the page and sets `REQUIRE_UI_DIST=1`. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to propose a change.
 
 ## Operations and troubleshooting
 

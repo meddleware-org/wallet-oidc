@@ -1,0 +1,143 @@
+# Continuous integration for the login page (ui/): static checks and unit tests, the production build and what must hold of it, and the
+# browser tests on four browsers against the built page. The Rust workflow builds the page too, so its tests can serve it; this one is
+# the page's own gate. Same structure as link-in-bio-ui's node-ci.yml (Playwright's image, the runner's fonts), without its container job.
+name: UI CI
+
+# Only changes that can affect the page (or this workflow, or the provider's policy and static-file code the page depends on).
+on:
+  push:
+    branches: [main]
+    paths: ["ui/**", ".github/workflows/ui-ci.yml", "crates/wallet-oidc/src/middleware.rs", "crates/wallet-oidc/src/routes/ui.rs", "scripts/check-csp-sync.sh"]
+  pull_request:
+    branches: [main]
+    paths: ["ui/**", ".github/workflows/ui-ci.yml", "crates/wallet-oidc/src/middleware.rs", "crates/wallet-oidc/src/routes/ui.rs", "scripts/check-csp-sync.sh"]
+
+# DO_NOT_TRACK asks the tools run here not to send usage data.
+env:
+  DO_NOT_TRACK: "1"
+
+# Read-only: no job here writes to the repository.
+permissions:
+  contents: read
+
+jobs:
+  # Everything that needs no browser: install, lint, type-check, unit tests, build and the checks on the build.
+  build:
+    name: Lint, test and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        # Every step runs in the page's folder (the lock file and the scripts are there).
+        working-directory: ui
+    steps:
+      # Actions are pinned to a commit hash, with the version as a comment so Dependabot can update both.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Node 26, the fleet baseline, with npm's cache keyed on the page's lock file.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      # npm 11.20, the version that wrote the lock file, so `npm ci` reads it exactly.
+      - name: Use npm 11.20
+        run: npm install --global npm@11.20.0
+
+      # A clean install from the lock file.
+      - name: Install dependencies
+        run: npm ci
+
+      # The policy the browser tests apply must be the one the provider sends.
+      - name: The test policy equals the provider's
+        run: npm run check:csp-sync
+
+      # Stylelint, ESLint (with the privacy rules) and html-validate.
+      - name: Lint
+        run: npm run lint
+
+      # tsc over the page, the tests and the tool configuration.
+      - name: Type-check
+        run: npm run type-check
+
+      # Parameters, redirect safety, the state machine, the session with every failure, the copy and the view.
+      - name: Unit tests
+        run: npm test
+
+      # vite build into dist/ (the folder the provider serves as UI_DIR).
+      - name: Build
+        run: npm run build
+
+      # One script, one stylesheet, nothing inline, no external host, no storage, only files the provider serves.
+      - name: Check the build
+        run: npm run check:dist
+
+      # No inline script is allowed by the policy; the shared check reads the policy from the same fixture the browser tests use.
+      - name: No inline script (shared check)
+        run: npm run check:csp
+
+  # The Playwright version in the lock file, so the browser jobs use the image built for exactly that version.
+  playwright:
+    name: Playwright version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: v
+        run: echo "version=$(node -p "require('./ui/package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+
+  # The built page in real browsers under the provider's policy, with no network. Each browser runs in its own job at the same time,
+  # in Playwright's own image for that version (the same browser builds, with their system libraries installed).
+  e2e:
+    name: Browser tests (${{ matrix.project }})
+    needs: playwright
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright.outputs.version }}-resolute
+      # Chromium's recommended shared-memory setting for containers.
+      options: --ipc=host
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, firefox, webkit, mobile-chrome]
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Use npm 11.20
+        run: npm install --global npm@11.20.0
+
+      - name: Install dependencies
+        run: npm ci
+
+      # A bare runner gives sans-serif, serif, monospace and system-ui to DejaVu (Ubuntu's fonts-dejavu-core 2.37), and the layout
+      # checks (reflow at 320 px, 200 % text, target sizes) were written against it. Playwright's image has no DejaVu, and its CJK
+      # font would take those names. So: the same release from upstream (checksum pinned), preferred for them.
+      - name: The runner's fonts (DejaVu 2.37)
+        run: |
+          curl -fsSL -o /tmp/dejavu.tar.bz2 https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2
+          echo "fa9ca4d13871dd122f61258a80d01751d603b4d3ee14095d65453b4e846e17d7  /tmp/dejavu.tar.bz2" | sha256sum -c -
+          mkdir -p /usr/share/fonts/truetype/dejavu
+          python3 -c "import os, sys, tarfile; t = tarfile.open(sys.argv[1]); [open(os.path.join(sys.argv[2], os.path.basename(m.name)), 'wb').write(t.extractfile(m).read()) for m in t.getmembers() if m.name.endswith('.ttf')]" /tmp/dejavu.tar.bz2 /usr/share/fonts/truetype/dejavu
+          printf '%s\n' '<?xml version="1.0"?>' '<!DOCTYPE fontconfig SYSTEM "fonts.dtd">' '<fontconfig>' \
+            '<match target="pattern"><test name="family"><string>sans-serif</string></test><edit name="family" mode="prepend_first" binding="strong"><string>DejaVu Sans</string></edit></match>' \
+            '<match target="pattern"><test name="family"><string>system-ui</string></test><edit name="family" mode="prepend_first" binding="strong"><string>DejaVu Sans</string></edit></match>' \
+            '</fontconfig>' > /etc/fonts/local.conf
+          fc-cache -f
+          for f in sans-serif system-ui serif monospace; do fc-match "$f" | grep -q DejaVu || { echo "::error::$f is $(fc-match "$f")"; exit 1; }; done
+
+      # HOME only here: the image runs as root and Firefox refuses a HOME it does not own. Set on the command, not the job, so the
+      # runner's own docker exec on the host does not read /root/.docker/config.json ("permission denied" warnings).
+      - name: Browser tests (built page, stub provider)
+        run: HOME=/root npx playwright test --project=${{ matrix.project }}
+        env:
+          E2E_BROWSERS: all

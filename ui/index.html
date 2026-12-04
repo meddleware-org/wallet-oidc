@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!-- The login page of wallet-oidc: the provider returns this file for GET /authorize and serves its assets under /ui/. The words in it
+come from src/copy.ts, which the build fills in. There is no inline script or style and no external host, because the provider's
+Content-Security-Policy allows none. The empty data icon stops the browser asking the provider for /favicon.ico. -->
+<!-- English only for now; the language of the words in src/copy.ts. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Reflow at any width, and no zoom lock (WCAG 1.4.4). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Native controls and scrollbars follow the visitor's light or dark setting. -->
+    <meta name="color-scheme" content="light dark" />
+    <!-- A sign-in page is never worth indexing, and its address carries a request. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <!-- The provider's header says the same; the tag covers a copy of the page served without it. -->
+    <meta name="referrer" content="no-referrer" />
+    <title>%copy.title%</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main>
+      <h1>%copy.heading%</h1>
+      <!-- Without JavaScript nothing else on the page can work, so say so. -->
+      <noscript>
+        <p>%copy.noscript%</p>
+      </noscript>
+      <!-- The step the person is on is drawn here by src/view.ts. -->
+      <div id="stage" class="stage"></div>
+      <!-- A live region: progress and problems are read out. It is in the page from the start so the first message is announced. -->
+      <div id="status" class="status" role="status"></div>
+    </main>
+    <!-- Vite replaces this with the one hashed script under /ui/assets/. -->
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

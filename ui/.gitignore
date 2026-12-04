@@ -1,0 +1,16 @@
+# What git leaves out of ui/: installed packages, the build, and Playwright's reports and traces. Read by git only.
+
+# Installed packages.
+node_modules/
+
+# The build the provider serves (UI_DIR=ui/dist); CI builds it.
+dist/
+
+# Playwright's output.
+test-results/
+playwright-report/
+
+# Local environment files.
+.env
+.env.*
+!.env.example

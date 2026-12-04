@@ -1,6 +1,8 @@
 # Dependabot: weekly, grouped update pull requests for the Cargo crates and the GitHub Actions (the fleet policy, D41 and D52, in the workspace docs/audit/LENS_GROUNDING_LOG.md).
 # Minor and patch updates are merged when CI is green; crate versions are pinned exactly, so each update is a reviewed change to Cargo.toml.
-# No ignore rules yet: when one is added it carries a comment that cites the decision behind it, as in the other repositories.
+# Every ignore rule carries a comment that cites the decision behind it (D147), as in the other repositories; the rules for /ui are the
+# fleet's (frontend-config's templates/dependabot.app.yml), limited to the packages the page uses. The workflows of both halves live in
+# the root .github/workflows, so the one github-actions entry below covers ui-ci.yml too; Dependabot finds no workflows under /ui.
 version: 2
 updates:
   # The workspace crates (Cargo.lock and the exact pins in the root Cargo.toml).
@@ -23,3 +25,26 @@ updates:
     groups:
       github-actions:
         patterns: ['*']
+  # The login page's npm packages (ui/package.json, lock file written by npm 11.20).
+  - package-ecosystem: npm
+    directory: /ui
+    schedule:
+      interval: weekly
+    # Few open pull requests at once: the group below normally makes it one or two a week.
+    open-pull-requests-limit: 5
+    ignore:
+      # TypeScript majors are adopted deliberately, fleet-wide, not by a bot (D52; TypeScript 7 is the next one).
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # Playwright 1.65.x ships a Firefox build that crashes pages when getByRole/getByLabel follow an axe scan
+      # (microsoft/playwright#43967, #44135; fixed in Firefox r1575, not in a 1.65 release). Remove with the 1.66 move (D147, FU-0152).
+      - dependency-name: "@playwright/test"
+        versions: ["1.65.x"]
+      # @mysten/sui 3, and the Mysten packages that need it (wallet-standard 0.22), are adopted by one fleet-wide move, not by a bot
+      # (FU-0229). The page imports only wallet-standard's types and uses @mysten/sui not at all.
+      - dependency-name: "@mysten/wallet-standard"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+    groups:
+      # Minor and patch updates arrive as one pull request, merged once CI passes (D41).
+      npm-minor-patch:
+        update-types: [minor, patch]
