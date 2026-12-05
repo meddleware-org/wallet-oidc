@@ -216,6 +216,7 @@ summary {
   overflow-wrap: anywhere;
 }
 
+/* The disclosure is an <address>: upright, like the rest of the fine print. */
 .footer address {
   font-style: normal;
 }
