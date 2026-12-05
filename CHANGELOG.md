@@ -1,8 +1,7 @@
 # Changelog
 
-## Unreleased
-
-Phase 4 of the wallet provider: the container image and its release workflow. The version stays 0.0.1 until the maintainer cuts a release.
+## [0.0.1] - 2026-12-05
+The container image and its release workflow:
 
 - `Dockerfile`: a multi-stage build with every base image pinned by digest. Node (npm 11.20) builds `ui/dist`; a Rust stage with cargo-chef and `musl-gcc` builds `wallet-oidc` as a static `x86_64-` or `aarch64-unknown-linux-musl`
   binary (`--locked`, the release profile, and a check that it has no interpreter and no shared library); the runtime is `gcr.io/distroless/static-debian13:nonroot` with no shell, no libc and no OpenSSL, so the fixable openssl
@@ -38,7 +37,6 @@ Phase 2 of the wallet provider (`docs/DESIGN.md`): the OpenID Connect provider c
   concurrency), the store contract, configuration, the logs, the running server. `scripts/test-postgres.sh` starts a throwaway PostgreSQL with TLS. CI runs PostgreSQL and gates coverage at 90 % of lines.
 - Documents: README, `docs/OPERATIONS.md` (database roles, key generation and rotation, client registration, purge, metrics), `.env.example`.
 
-## [0.0.1] - 2026-12-04
 
 First version: phase 1 of the wallet provider (`docs/DESIGN.md`), the `wallet-siwx` library and the repository scaffold. No provider, login page or image yet.
 
