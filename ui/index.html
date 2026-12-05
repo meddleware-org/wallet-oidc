@@ -29,6 +29,10 @@ Content-Security-Policy allows none. The empty data icon stops the browser askin
       <!-- A live region: progress and problems are read out. It is in the page from the start so the first message is announced. -->
       <div id="status" class="status" role="status"></div>
     </main>
+    <!-- The trading disclosure (who runs this page, as company law asks) and a contact address, from src/footer.ts (design-tokens notice.json). -->
+    <footer class="footer">
+      <address><small>%footer.disclosure% %footer.contact%</small></address>
+    </footer>
     <!-- Vite replaces this with the one hashed script under /ui/assets/. -->
     <script type="module" src="/src/main.ts"></script>
   </body>

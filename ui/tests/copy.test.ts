@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { copy, problemMessage, problems } from '../src/copy.ts'
 import type { ProblemId } from '../src/copy.ts'
+import { footer } from '../src/footer.ts'
 
 /** The longest sentence allowed, in words (the copy standard asks for short sentences, one idea each). */
 const MAX_WORDS = 24
@@ -92,5 +93,15 @@ describe('the copy', () => {
     const names = [...html.matchAll(/%copy\.(\w+)%/g)].map((match) => match[1])
     expect(names.length).toBeGreaterThan(0)
     for (const name of names) expect(typeof (copy as Record<string, unknown>)[name ?? ''], String(name)).toBe('string')
+  })
+
+  // The footer's placeholders take the company's particulars from src/footer.ts (design-tokens notice.json).
+  it('gives every footer placeholder a string, and the disclosure names the company and its number', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+    const names = [...html.matchAll(/%footer\.(\w+)%/g)].map((match) => match[1])
+    expect(names).toEqual(['disclosure', 'contact'])
+    for (const name of names) expect(typeof (footer as Record<string, unknown>)[name ?? ''], String(name)).toBe('string')
+    expect(footer.disclosure).toContain('Meddleware Ltd')
+    expect(footer.disclosure).toContain('17599393')
   })
 })

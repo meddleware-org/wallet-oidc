@@ -42,7 +42,7 @@ the app and start again. A signature that the provider has seen is spent, so the
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | The static page: `lang`, title, one `h1`, `<main>`, the no-script message, the stage and the status region. The words are filled in from `src/copy.ts` at build time. |
+| `index.html` | The static page: `lang`, title, one `h1`, `<main>`, the no-script message, the stage, the status region and the footer (the trading disclosure and contact address). The words are filled in from `src/copy.ts` and `src/footer.ts` at build time. |
 | `src/main.ts` | Entry point: reads the request, starts the session, draws the state. |
 | `src/flow.ts` | The pure state machine (steps, events, `reduce`) and the mapping of failures to problems. |
 | `src/session.ts` | The work behind the buttons (wallet, provider, redirect), with every outside dependency injected as `Env`. |
@@ -51,7 +51,8 @@ the app and start again. A signature that the provider has seen is spent, so the
 | `src/wallets.ts` | The Wallet Standard side: which wallets are listed, connect, sign. |
 | `src/api.ts`, `src/browser.ts` | The two `fetch` calls; the real `Env`. |
 | `src/view.ts`, `src/style.css` | The DOM (native elements, `textContent` only) and the styles (design tokens, light and dark by `prefers-color-scheme`). |
-| `src/copy.ts` | **Every user-visible string**, in one place, for review against the copy standard. |
+| `src/copy.ts` | **Every user-visible string**, in one place, for review against the copy standard (except the footer's). |
+| `src/footer.ts` | The footer's trading disclosure and contact address, from `@meddleware/design-tokens` `notice.json`. Only the build reads it, so the script carries no external host. |
 | `tests/` | Unit tests (Vitest): parameters, redirect safety, the state machine, the session with each failure, the byte encoding, the copy, the view in jsdom, the wallets, the API calls, the policy copy. |
 | `e2e/` | Browser tests (Playwright): `server.ts` (the provider's headers and routes for the page), `fixtures/stub.ts` (the two endpoints), `fixtures/wallet.ts` (a mock Wallet Standard wallet), `fixtures/csp.txt` (the provider's policy). |
 | `scripts/check-dist.mjs` | Proves the build fits the policy and the provider's file rules. |

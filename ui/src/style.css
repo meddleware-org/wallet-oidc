@@ -204,6 +204,22 @@ summary {
   overflow-wrap: anywhere;
 }
 
+/* The footer: the trading disclosure as fine print, in the same column as the page, under a divider. Not italic (the <address>
+   default), in the muted text colour, and wrapping at any width. */
+.footer {
+  box-sizing: border-box;
+  max-inline-size: 36rem;
+  margin-inline: auto;
+  padding: var(--space-xs) var(--space-sm) var(--space-md);
+  border-block-start: 1px solid var(--border);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.footer address {
+  font-style: normal;
+}
+
 /* The status region: progress and problems. It is always in the page (a live region must exist before its text changes) and takes
    no room while empty. The thick start border is a second cue besides colour, and the words say what happened. */
 .status {

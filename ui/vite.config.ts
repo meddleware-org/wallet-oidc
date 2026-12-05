@@ -10,10 +10,11 @@ import { viteTarget } from '@meddleware/frontend-config/vite'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
 import { copy } from './src/copy.ts'
+import { footer } from './src/footer.ts'
 
 /**
  * Fills the `%copy.name%` placeholders of `index.html` from `src/copy.ts`, so the static page and the scripted page use the same words
- * and a reviewer reads them in one file. A placeholder with no matching string fails the build instead of shipping the placeholder. It
+ * and a reviewer reads them in one file, and the `%footer.name%` ones from `src/footer.ts` (the company's particulars, from design-tokens). A placeholder with no matching string fails the build instead of shipping the placeholder. It
  * also removes the page's HTML comments, which are for readers of the source.
  * @returns the plugin
  */
@@ -23,9 +24,10 @@ function copyPlaceholders(): Plugin {
     transformIndexHtml(html) {
       // The page's comments explain the source; they are not shipped (the documentation standard: comments never ship).
       const bare = html.replace(/[ \t]*<!--[\s\S]*?-->[ \t]*\n?/g, '').replace(/\n[ \t]*\n/g, '\n')
-      return bare.replace(/%copy\.(\w+)%/g, (_match, name: string) => {
-        const text = (copy as Record<string, unknown>)[name]
-        if (typeof text !== 'string') throw new Error(`index.html asks for copy.${name}, which is not a string in src/copy.ts`)
+      const sources: Record<string, Record<string, unknown>> = { copy, footer }
+      return bare.replace(/%(copy|footer)\.(\w+)%/g, (_match, file: string, name: string) => {
+        const text = sources[file]?.[name]
+        if (typeof text !== 'string') throw new Error(`index.html asks for ${file}.${name}, which is not a string in src/${file}.ts`)
         // The strings are plain words today; escaping keeps a later `&` or `<` from becoming markup.
         return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       })

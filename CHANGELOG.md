@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.2] - 2026-12-05
+
+### Added
+- The login page has a footer with the trading disclosure a company's website must show ("Meddleware is a trading name of Meddleware Ltd,
+  registered in England and Wales, company no. 17599393. Registered office: 66 Paul Street, London EC2A 4NA.") and the contact address, as an
+  `<address>`. The words come from `@meddleware/design-tokens` `notice.json` (now ^0.1.15) through `ui/src/footer.ts`, which only the build reads,
+  so the page's script still names no external host.
+
 ## [0.0.1] - 2026-12-05
 The container image and its release workflow:
 
