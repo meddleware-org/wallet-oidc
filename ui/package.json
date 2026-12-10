@@ -1,6 +1,6 @@
 {
   "name": "@meddleware/wallet-oidc-ui",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
   "description": "The login page of the wallet-oidc provider: one static page that asks a Sui wallet to sign a message, served by the provider at /ui/. Vanilla TypeScript on Vite; no framework, no cookies, no storage, no third-party requests.",
   "author": "Meddleware",

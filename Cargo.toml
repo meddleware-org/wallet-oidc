@@ -7,7 +7,7 @@ members = ["crates/wallet-siwx", "crates/wallet-oidc"]
 
 # Fields every crate inherits, so one edit bumps the version of all.
 [workspace.package]
-version = "0.0.2"
+version = "0.0.3"
 edition = "2024"
 rust-version = "1.94"
 license = "0BSD"
@@ -23,8 +23,8 @@ wallet-siwx = { path = "crates/wallet-siwx" }
 # The platform's shared Sui signature verifier (one implementation of Sui's signature rules for the whole platform).
 access-gate-gateway-core = "=0.0.35"
 # Serialisation of the challenge record.
-serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
 # Error types for libraries.
 thiserror = "=2.0.21"
 # Timestamps: RFC 3339 in UTC, formatted and parsed with the `time` crate (as the rest of the fleet).
