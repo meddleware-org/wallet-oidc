@@ -156,7 +156,8 @@ impl<S: Store> App<S> {
     /// The discovery document (OpenID Connect Discovery 1.0 section 3).
     ///
     /// It states what the provider does and, by omission, what it does not: there is no userinfo, end-session, registration or
-    /// revocation endpoint, no refresh token and no other grant, response type or signing algorithm.
+    /// revocation endpoint, no refresh token and no other grant, response type or signing algorithm. Two members say what the defaults would get wrong:
+    /// no `request_uri` parameter, and the query response mode only.
     pub fn discovery(&self) -> Value {
         let issuer = &self.config.issuer;
         json!({
@@ -169,6 +170,9 @@ impl<S: Store> App<S> {
             "subject_types_supported": ["public"],
             "id_token_signing_alg_values_supported": ["ES256"],
             "code_challenge_methods_supported": ["S256"],
+            // Said out loud because the OpenID Connect defaults would claim support: no request objects by reference, and the code comes back in the query.
+            "request_uri_parameter_supported": false,
+            "response_modes_supported": ["query"],
             "authorization_response_iss_parameter_supported": true,
             "token_endpoint_auth_methods_supported": ["client_secret_basic", "private_key_jwt"],
             "token_endpoint_auth_signing_alg_values_supported": ["ES256"],

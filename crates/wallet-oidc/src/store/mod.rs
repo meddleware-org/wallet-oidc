@@ -104,10 +104,8 @@ pub struct Limits {
 /// What adding a challenge did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Admission {
-    /// The challenge was stored.
+    /// The challenge was stored (at an address's cap its oldest challenge was dropped to make room, so a third party filling an address cannot lock its owner out).
     Admitted,
-    /// The address already holds its maximum number of unexpired challenges.
-    AddressFull,
     /// The table already holds its maximum number of unexpired challenges.
     GlobalFull,
 }

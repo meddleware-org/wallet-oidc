@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-12-11
+
+### Changed
+- At an address's cap of open challenges the oldest is dropped and the new one issued, instead of answering `429`: a third party who knows an address can no longer lock its owner out (audit F1, FU-0267). The table-wide cap still refuses with `429 too_many_challenges`.
+- The discovery document says `request_uri_parameter_supported: false` and `response_modes_supported: ["query"]`, which the OpenID Connect defaults would otherwise claim the opposite of (F2, FU-0268).
+- The login page's CI audits its production dependencies with `mw-audit-gate` (F7, FU-0269).
+
 ## [0.0.3] - 2026-12-10
 
 - `Cargo.lock`: `serde_json` 1.0.157 (RUSTSEC-2026-0649, 0650 and 0659: untrusted JSON could overflow the stack) and `serde` 1.0.230 (1.0.229 was yanked); `ecdsa` 0.17.1 (0.17.0 was yanked). No behaviour change.

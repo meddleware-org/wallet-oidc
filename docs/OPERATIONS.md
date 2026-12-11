@@ -211,7 +211,7 @@ the origin it was loaded from, so the provider and the page must be served from 
 
 A background task purges expired rows **every minute**; adding a challenge also deletes that address's expired ones. Codes and access tokens are never stored in clear (the access token is not stored at
 all: it is an opaque value that authorises nothing; see the README). The caps `MAX_CHALLENGES_PER_ADDRESS` (default 5) and `MAX_CHALLENGES_GLOBAL` (default 10000) count only unexpired challenges and are
-exact under concurrency; a request over a cap gets `429` with `{"error":"too_many_challenges"}`.
+exact under concurrency; at an address's cap the oldest challenge of that address is dropped for the new one (so nobody can lock an address's owner out), and only a request over the table-wide cap gets `429` with `{"error":"too_many_challenges"}`.
 
 ## Metrics
 

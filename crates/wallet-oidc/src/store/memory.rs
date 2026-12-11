@@ -67,17 +67,27 @@ impl Store for MemoryStore {
                 && r.challenge.address == challenge.address
                 && r.challenge.expires_at <= now)
         });
-        let for_address = inner
+        // This address's challenges, oldest first: at the cap the oldest go, so the address's owner can always start a sign-in (a third party who knows
+        // the address can fill its slots but cannot keep the owner out).
+        let mut held: Vec<(OffsetDateTime, String)> = inner
             .challenges
-            .values()
-            .filter(|r| r.challenge.chain == challenge.chain && r.challenge.address == challenge.address)
-            .count();
-        if for_address >= limits.per_address as usize {
-            return Ok(Admission::AddressFull);
-        }
+            .iter()
+            .filter(|(_, r)| r.challenge.chain == challenge.chain && r.challenge.address == challenge.address)
+            .map(|(nonce, r)| (r.challenge.expires_at, nonce.clone()))
+            .collect();
+        held.sort();
+        // How many must go so that this one fits under the cap.
+        let evict = (held.len() + 1).saturating_sub(limits.per_address as usize);
+        let evicted: Vec<String> = held.into_iter().take(evict).map(|(_, nonce)| nonce).collect();
+        // The table-wide cap counts what will remain: an eviction makes room for the new row, so it does not push the table over.
         let unexpired = inner.challenges.values().filter(|r| r.challenge.expires_at > now).count();
-        if unexpired >= limits.global as usize {
+        let freed =
+            evicted.iter().filter(|n| inner.challenges.get(*n).is_some_and(|r| r.challenge.expires_at > now)).count();
+        if unexpired - freed >= limits.global as usize {
             return Ok(Admission::GlobalFull);
+        }
+        for nonce in &evicted {
+            inner.challenges.remove(nonce);
         }
         inner.challenges.insert(challenge.nonce.clone(), record.clone());
         Ok(Admission::Admitted)

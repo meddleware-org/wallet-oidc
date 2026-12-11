@@ -147,11 +147,20 @@ impl Store for PgStore {
                 .bind(&challenge.address),
         )
         .await?;
-        // The address's own cap first: it is the cheaper check and the more likely to fire.
-        if for_address >= i64::from(limits.per_address) {
-            // Nothing was added; rolling back releases the lock at once.
-            tx.rollback().await.map_err(backend)?;
-            return Ok(Admission::AddressFull);
+        // The address's own cap: at the cap the oldest challenges of this address go, so its owner can always start a sign-in (a third party who knows
+        // the address can fill its slots but cannot keep the owner out). The deletes are in this transaction, so a refusal below puts them back.
+        let evict = (for_address + 1) - i64::from(limits.per_address);
+        if evict > 0 {
+            sqlx::query(
+                "DELETE FROM oidc.challenges WHERE nonce IN (SELECT nonce FROM oidc.challenges WHERE chain = $1 AND address = $2 \
+                 ORDER BY expires_at, nonce LIMIT $3)",
+            )
+            .bind(&chain)
+            .bind(&challenge.address)
+            .bind(evict)
+            .execute(&mut *tx)
+            .await
+            .map_err(backend)?;
         }
         let unexpired =
             Self::count(&mut tx, sqlx::query("SELECT count(*) FROM oidc.challenges WHERE expires_at > $1").bind(now))

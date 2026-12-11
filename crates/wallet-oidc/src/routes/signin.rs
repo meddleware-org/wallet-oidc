@@ -141,9 +141,6 @@ async fn issue_challenge<S: Store>(app: &App<S>, headers: &HeaderMap, body: &[u8
         Limits { per_address: app.config.max_challenges_per_address, global: app.config.max_challenges_global };
     match app.store.add_challenge(&record, limits, now).await.map_err(|_| ApiError::server("storage"))? {
         Admission::Admitted => {}
-        Admission::AddressFull => {
-            return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "too_many_challenges", "address_cap"));
-        }
         Admission::GlobalFull => {
             return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "too_many_challenges", "global_cap"));
         }

@@ -19,7 +19,7 @@
 **Reviewer:** Internal review
 **Severity ceiling:** High — the provider vouches that someone controls a wallet; a flaw in the signed text, the code exchange or the key would let someone sign in as
   another wallet, and the token reaches Keycloak. Realised ceiling at this pass: **Medium** (F3, a privacy-record and erasure gap); no authentication flaw was found.
-**Status:** first-pass baseline (2026-12-10); four findings OPEN with a proposed follow-up (F1, F2, F6, F7), two DEFERRED to open follow-ups, two ADJUDICATED, five Positive
+**Status:** first-pass baseline (2026-12-10); F1, F2 and F7 RESOLVED 2026-12-11 (0.0.4); F6 OPEN with a proposed follow-up, two DEFERRED to open follow-ups, two ADJUDICATED, five Positive
 
 **Toolchain:** `rust-version = "1.94"`, edition 2024   **Crates published:** no (`publish = false`)
 **Runtime:** tokio multi-thread, axum 0.8.9 (http1), sqlx 0.9.1 on rustls/ring, ring 0.17.14; `panic = "abort"`, `unsafe_code = "forbid"`
@@ -81,7 +81,7 @@ documents, the workspace brokering test (read). **Run (2026-12-10, a scratch tar
 database), `vitest run` in `ui/` (182 passed), `tsc --noEmit` and `eslint .` (clean), `check-docs.mjs --report`. **Not run:** the PostgreSQL tests, Playwright, the image build and smoke, the
 brokering test, `npm audit` (network), anything against the cluster.
 
-**Dispositions (13 findings):** RESOLVED 0 · DEFERRED 2 (F3, F5) · OPEN 4 (F1, F2, F6, F7) · ADJUDICATED 2 (F4, F8) · Positive 5 (F9 to F13). **Counts by severity:** Medium 1 · Low 5 · Info 2 · Positive 5.
+**Dispositions (13 findings):** RESOLVED 3 (F1, F2, F7; 2026-12-11) · DEFERRED 2 (F3, F5) · OPEN 1 (F6) · ADJUDICATED 2 (F4, F8) · Positive 5 (F9 to F13). **Counts by severity:** Medium 1 · Low 5 · Info 2 · Positive 5.
 
 ## Threat model / trust boundaries
 
@@ -129,7 +129,7 @@ this calls, audited with the gateway; read for the rules cited below), Keycloak,
 ## Findings
 
 ### F1 — The challenge caps refuse instead of evicting: a wallet can be locked out by anyone
-**Severity:** Low   **Disposition:** DEFERRED (FU-0267)
+**Severity:** Low   **Disposition:** RESOLVED 2026-12-11 (wallet-oidc 0.0.4, FU-0267)
 **Where:** `crates/wallet-oidc/src/routes/signin.rs:94-150` (`issue_challenge`), `store/postgres.rs:120-186` (`add_challenge`), `config.rs:20-24`; tests `provider.rs:356,362`, `store_contract.rs:112`.
 **Issue:** `/challenge` is unauthenticated and the address is the caller's choice (public chain data). `add_challenge` counts the address's unexpired challenges and, at 5, answers `429
 too_many_challenges` (`AddressFull`); at 10,000 unexpired in total it refuses everyone (`GlobalFull`). Challenges live 5 minutes and are removed only by `/verify`, the purge or that address's next request,
@@ -140,7 +140,7 @@ secondary one (wallet users hold no role; the operator signs in with a passkey),
 Proposed as a new follow-up (per `WALLET_PROVIDER.md` the metric and an alert on it exist; the cap policy is the gap).
 
 ### F2 — Discovery omits two members whose defaults claim support the provider does not give
-**Severity:** Low   **Disposition:** DEFERRED (FU-0268)
+**Severity:** Low   **Disposition:** RESOLVED 2026-12-11 (wallet-oidc 0.0.4, FU-0268)
 **Where:** `crates/wallet-oidc/src/app.rs:160-179` (`discovery`); `authz.rs:250-262` (the refusals).
 **Issue:** OpenID Connect Discovery 1.0 section 3 defaults `request_uri_parameter_supported` to true and `response_modes_supported` to `["query","fragment"]` when omitted. The provider answers `request_uri`
 with `request_uri_not_supported` and any `response_mode` but `query` with `invalid_request`, yet the document states neither member (`grep` finds neither string anywhere in the repository). The design says
@@ -186,7 +186,7 @@ only the library's properties (PKCE, code and challenge single use, no cookie, c
 **Remediation:** extend Scope and Security model to the provider, fix the two pins. Proposed as a new follow-up with the `accounts` documentation finding.
 
 ### F7 — The login page's production dependencies have no advisory gate
-**Severity:** Low   **Disposition:** DEFERRED (FU-0269)
+**Severity:** Low   **Disposition:** RESOLVED 2026-12-11 (wallet-oidc 0.0.4, FU-0269)
 **Where:** `.github/workflows/ui-ci.yml` (no audit step; no workflow contains the word "audit"), `ui/package.json:30-33`.
 **Issue:** the page bundles `@wallet-standard/app` (production) and the design tokens; the fleet's `mw-audit-gate` (used by `chain-payments-kit`'s node CI) is not run here. Rust has `cargo deny` with `yanked = "deny"`.
 Dependabot watches `/ui` weekly. `npm audit` needs the network and was not run.
@@ -412,3 +412,7 @@ and runs the PostgreSQL half with a coverage gate of 90 % of lines (`rust-ci.yml
 
 - [x] Section A statuses match the findings (I11, I12, I13 GAP beside OPEN or DEFERRED F2, F1, F3); no RESOLVED finding exists to contradict. [x] The `**Template:**` line cites the base and every triggered lens at the registry date.
 - [x] The four-part closing is in order and the open questions stay open. [x] Section D boxes match the findings they cite. [x] The executive summary matches the dispositions. [x] Counts come from commands run; the rest is marked not run.
+
+## Re-verification 2026-12-11 (0.0.4)
+
+F1: at an address's cap the oldest challenge of that address is dropped and the new one issued (both stores, in the same transaction as the cap check in PostgreSQL, and against the table-wide cap counted after the eviction), so a third party who knows an address can no longer lock its owner out; the `AddressFull` outcome and its `429` no longer exist (the global cap still answers `429 too_many_challenges`). Tests: `caps_count_unexpired_challenges` and `the_cap_holds_under_concurrency` in `store_contract.rs` for both stores, `outstanding_challenges_are_capped` in `provider.rs`. F2: discovery now says `request_uri_parameter_supported: false` and `response_modes_supported: ["query"]` (asserted in the discovery test; the status probe's substring ends before them). F7: `ui-ci.yml` runs `mw-audit-gate` on the page's production dependencies (0 high or critical today). The full workspace tests pass against PostgreSQL.

@@ -346,14 +346,32 @@ mod scenarios {
         assert_eq!(h.app.store.purge_expired(h.now() + time::Duration::days(1)).await.unwrap().challenges, 1);
     }
 
-    /// Challenges are capped per address and in total; expired ones do not count, and the table empties as time passes.
+    /// Challenges are capped per address and in total; at an address's cap the oldest is dropped so its owner is never locked out, expired ones do not
+    /// count, and the table empties as time passes.
     pub async fn outstanding_challenges_are_capped<S: Store>(h: Harness<S>) {
         let req = AuthzReq::kc();
         let one = wallet(1);
+        let mut issued = Vec::new();
+        for _ in 0..PER_ADDRESS {
+            let response = h.challenge(&req, &one).await;
+            assert_eq!(response.status, StatusCode::OK);
+            issued.push(response.json()["challenge_id"].as_str().unwrap().to_owned());
+            // A second apart, so "oldest" is a fact (the test clock does not move by itself).
+            h.advance(1);
+        }
+        // Someone who knows the address has filled its slots; the owner still gets a challenge, and the oldest one is what is dropped.
+        let owner = h.challenge(&req, &one).await;
+        assert_eq!(owner.status, StatusCode::OK);
+        assert_eq!(h.app.store.take_challenge(&issued[0]).await.unwrap(), None, "the oldest challenge was dropped");
+        assert!(h.app.store.take_challenge(&issued[1]).await.unwrap().is_some(), "the others are kept");
+        assert!(
+            h.app.store.take_challenge(owner.json()["challenge_id"].as_str().unwrap()).await.unwrap().is_some(),
+            "the owner's challenge is usable"
+        );
+        // The takes removed two of the four rows: fill the address back to its cap so the global arithmetic below still holds.
         for _ in 0..PER_ADDRESS {
             assert_eq!(h.challenge(&req, &one).await.status, StatusCode::OK);
         }
-        assert_error(&h.challenge(&req, &one).await, StatusCode::TOO_MANY_REQUESTS, "too_many_challenges");
         // Another wallet is unaffected, up to the global cap (the first wallet already holds PER_ADDRESS rows).
         let remaining = GLOBAL - PER_ADDRESS;
         for n in 0..remaining {
@@ -1025,6 +1043,9 @@ mod scenarios {
         assert_eq!(doc["subject_types_supported"], json!(["public"]));
         assert_eq!(doc["id_token_signing_alg_values_supported"], json!(["ES256"]));
         assert_eq!(doc["code_challenge_methods_supported"], json!(["S256"]));
+        // What the OpenID Connect defaults would claim and the provider refuses is said out loud (FU-0268).
+        assert_eq!(doc["request_uri_parameter_supported"], json!(false));
+        assert_eq!(doc["response_modes_supported"], json!(["query"]));
         assert_eq!(doc["authorization_response_iss_parameter_supported"], true);
         assert_eq!(doc["token_endpoint_auth_methods_supported"], json!(["client_secret_basic", "private_key_jwt"]));
         assert_eq!(doc["token_endpoint_auth_signing_alg_values_supported"], json!(["ES256"]));

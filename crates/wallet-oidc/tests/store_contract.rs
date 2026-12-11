@@ -104,13 +104,27 @@ mod contract {
         assert_eq!(winners, 1);
     }
 
-    /// The per-address and global caps count unexpired challenges only, and are exact.
+    /// At an address's cap the oldest challenge is dropped for the new one (so a third party cannot lock the owner out); the global cap counts unexpired
+    /// challenges only, and is exact.
     pub async fn caps_count_unexpired_challenges<S: Store>(store: S) {
         let now = start_time();
+        let first = record(1, now);
+        let second = record(1, now + Duration::seconds(1));
+        let third = record(1, now + Duration::seconds(2));
+        assert_eq!(store.add_challenge(&first, LIMITS, now).await.unwrap(), Admission::Admitted);
+        assert_eq!(store.add_challenge(&second, LIMITS, now).await.unwrap(), Admission::Admitted);
+        // The address is at its cap of two: the third is admitted and the oldest (first, which expires soonest) is gone.
+        assert_eq!(store.add_challenge(&third, LIMITS, now).await.unwrap(), Admission::Admitted);
+        assert_eq!(store.take_challenge(&first.challenge.nonce).await.unwrap(), None);
+        assert!(store.take_challenge(&second.challenge.nonce).await.unwrap().is_some());
+        assert!(store.take_challenge(&third.challenge.nonce).await.unwrap().is_some());
+        // The two takes emptied the table. The global cap is 3: two rows for one address and one for another fill it, a third address is refused.
         assert_eq!(store.add_challenge(&record(1, now), LIMITS, now).await.unwrap(), Admission::Admitted);
         assert_eq!(store.add_challenge(&record(1, now), LIMITS, now).await.unwrap(), Admission::Admitted);
-        assert_eq!(store.add_challenge(&record(1, now), LIMITS, now).await.unwrap(), Admission::AddressFull);
         assert_eq!(store.add_challenge(&record(2, now), LIMITS, now).await.unwrap(), Admission::Admitted);
+        assert_eq!(store.add_challenge(&record(3, now), LIMITS, now).await.unwrap(), Admission::GlobalFull);
+        // An address already at its cap still gets in with the table full: its eviction makes the room.
+        assert_eq!(store.add_challenge(&record(1, now), LIMITS, now).await.unwrap(), Admission::Admitted);
         assert_eq!(store.add_challenge(&record(3, now), LIMITS, now).await.unwrap(), Admission::GlobalFull);
         // Five minutes on, the first three have expired: they no longer count, and the address may start again.
         let later = now + Duration::minutes(5);
@@ -118,7 +132,7 @@ mod contract {
         assert_eq!(store.add_challenge(&record(3, later), LIMITS, later).await.unwrap(), Admission::Admitted);
     }
 
-    /// Many concurrent additions never exceed the cap.
+    /// Many concurrent additions to one address never leave it holding more than its cap.
     pub async fn the_cap_holds_under_concurrency<S: Store>(store: S) {
         let store = Arc::new(store);
         let now = start_time();
@@ -134,7 +148,9 @@ mod contract {
         for task in tasks {
             admitted += usize::from(task.await.unwrap() == Admission::Admitted);
         }
-        assert_eq!(admitted, 3);
+        // Every addition is admitted (each drops the oldest at the cap), and the address never holds more than its cap of three.
+        assert_eq!(admitted, 12);
+        assert_eq!(store.purge_expired(now + Duration::days(1)).await.unwrap().challenges, 3);
     }
 
     /// A code comes back exactly as stored, once, and an unknown hash finds nothing.

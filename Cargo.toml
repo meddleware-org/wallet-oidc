@@ -7,7 +7,7 @@ members = ["crates/wallet-siwx", "crates/wallet-oidc"]
 
 # Fields every crate inherits, so one edit bumps the version of all.
 [workspace.package]
-version = "0.0.3"
+version = "0.0.4"
 edition = "2024"
 rust-version = "1.94"
 license = "0BSD"
