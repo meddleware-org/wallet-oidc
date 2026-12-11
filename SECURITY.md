@@ -2,8 +2,11 @@
 
 ## Scope
 
-The `wallet-siwx` library in this repository, from `main` and its release tags (phase 1). The provider service and its image join the scope when they are added.
-Out of scope: wallets, full nodes, and the relying parties that use the provider (their own policies).
+- The `wallet-siwx` library in this repository (the signed text and the signature checks), from `main` and its release tags.
+- The `wallet-oidc` provider service (`crates/wallet-oidc`) and its login page (`ui/`): the challenge and verify endpoints, the authorization and token endpoints, the keys, the stores, the migrations and the sessions it makes.
+- The container image at `quay.io/meddleware-org/wallet-oidc` and `docker.io/meddleware/wallet-oidc`: issues arising from the base image or the build.
+
+Out of scope: wallets, full nodes, the identity provider that brokers to this one (Keycloak), and the relying parties that use the provider (their own policies).
 
 ## Security model
 
