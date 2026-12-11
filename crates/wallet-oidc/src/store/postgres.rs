@@ -149,6 +149,7 @@ impl Store for PgStore {
         .await?;
         // The address's own cap: at the cap the oldest challenges of this address go, so its owner can always start a sign-in (a third party who knows
         // the address can fill its slots but cannot keep the owner out). The deletes are in this transaction, so a refusal below puts them back.
+        // How many rows must go so that the new one fits under the cap (zero below it).
         let evict = (for_address + 1) - i64::from(limits.per_address);
         if evict > 0 {
             sqlx::query(
@@ -157,11 +158,13 @@ impl Store for PgStore {
             )
             .bind(&chain)
             .bind(&challenge.address)
+            // Oldest first: by expiry, then by nonce so a tie is settled the same way every time.
             .bind(evict)
             .execute(&mut *tx)
             .await
             .map_err(backend)?;
         }
+        // The table-wide cap counts what remains after the eviction above (an evicted row makes room for the new one).
         let unexpired =
             Self::count(&mut tx, sqlx::query("SELECT count(*) FROM oidc.challenges WHERE expires_at > $1").bind(now))
                 .await?;
