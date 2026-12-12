@@ -177,7 +177,7 @@ made for another site does not work here" holds; the reverse direction is a prop
 **Impact:** none for third parties today. FU-0185 tracks the services' error shapes.
 
 ### F6 — `SECURITY.md` still scopes only the library; two documents name stale pins
-**Severity:** Low   **Disposition:** DEFERRED (FU-0266)
+**Severity:** Low   **Disposition:** RESOLVED 2026-12-12 (FU-0266: SECURITY.md covers the provider and its image since 03c625f; CLAUDE.md names the pin that `Cargo.toml` carries; both manifests name 0.0.4)
 **Where:** `SECURITY.md:3-5`; `CLAUDE.md:99`; `k8s/base/auth/wallet-oidc/deployment.yaml:52`, `migrate-cronjob.yaml:50`.
 **Issue:** (1) the policy's scope reads "The `wallet-siwx` library … (phase 1). The provider service and its image join the scope when they are added": both exist and have run since 2026-12-05; its security model lists
 only the library's properties (PKCE, code and challenge single use, no cookie, client authentication, the database role are not stated). (2) `CLAUDE.md:99` says the gateway-core pin is `=0.0.33`; `Cargo.toml:24` and the lock say `0.0.35`.

@@ -96,7 +96,7 @@ in the workspace lints, so clippy fails the build on a gap. `node scripts/check-
 - Playwright stays on the 1.64 family (1.65.x crashes Firefox after an axe scan, D147/FU-0152); the e2e port 4301 is not yet in `frontend-config/ports.json`.
 - The message the page shows contains the full address (it is the text being signed); everywhere else the page shows the short form.
 
-- `access-gate-gateway-core::sig` returns only `bool`; the adapter parses the signature first so malformed, unsupported and mismatched are different errors. Keep the two in step if the pin moves (`=0.0.33`, the version Link in Bio uses).
+- `access-gate-gateway-core::sig` returns only `bool`; the adapter parses the signature first so malformed, unsupported and mismatched are different errors. Keep the two in step if the pin moves (`=0.0.35` in `Cargo.toml`).
 - The crate's own tests need the `testing` feature; the dev-dependency on itself turns it on for `cargo test`, so no flag is needed. Another crate must enable `wallet-siwx/testing` itself.
 - ring's `constant_time` module is deprecated, so the nonce comparison uses `subtle`.
 - A `Challenge` stored by Link in Bio's earlier code has `network` and no `chain`, `version` or `requestId`; it does not read as a `Challenge` here (migration is part of the switch-over phase).
